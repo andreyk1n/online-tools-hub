@@ -30,7 +30,12 @@
     </svg>
 
     <main class="main">
-        @@include('components/intro.html')
+        @@include('components/intro.html', {
+        "titleFirst": "Image",
+        "titleSecond": "Compressor",
+        "icon": "compress",
+        "description": "Make JPG, PNG, WebP, SVG and AVIF files lighter in a few clicks. Everything happens in your browser, so your images never leave your device."
+        })
         @@include('components/image-compressor.html')
     </main>
 
