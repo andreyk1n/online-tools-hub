@@ -1,0 +1,107 @@
+<section class="tool" aria-label="Image resizer">
+    <div class="container">
+        <div class="layout">
+            <div class="drop" id="drop">
+                <div class="drop__icon"><svg class="icon" aria-hidden="true">
+                        <use href="#i-upload" />
+                    </svg></div>
+                <h2 class="drop__title" id="dropTitle">Drop your images here</h2>
+                <p class="drop__hint">JPG, PNG, WebP or AVIF · up to 50 MB each · up to 30 files</p>
+                <button class="btn" type="button" id="pick">Choose images</button>
+                <input type="file" id="file" multiple
+                    accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" hidden>
+                <div class="note note--err" id="addErr" role="alert" hidden></div>
+            </div>
+            <div class="card prev" id="prev" hidden>
+                <div class="workspace">
+                    <div class="stagewrap" id="stagewrap">
+                        <div class="stage" id="stage"><canvas id="canvas"></canvas>
+                            <div class="crop" id="crop" hidden><span class="h" data-h="nw"></span><span class="h"
+                                    data-h="ne"></span><span class="h" data-h="sw"></span><span class="h"
+                                    data-h="se"></span></div>
+                        </div>
+                    </div>
+                    <div class="toolbar" role="toolbar" aria-label="Image tools">
+                        <button class="tbtn" type="button" id="cropBtn" aria-pressed="false"><svg class="icon"
+                                aria-hidden="true">
+                                <use href="#i-crop" />
+                            </svg>Crop</button>
+                        <button class="tbtn" type="button" id="rotL"><svg class="icon" aria-hidden="true">
+                                <use href="#i-rl" />
+                            </svg>Rotate left</button>
+                        <button class="tbtn" type="button" id="rotR"><svg class="icon" aria-hidden="true">
+                                <use href="#i-rr" />
+                            </svg>Rotate right</button>
+                        <button class="tbtn" type="button" id="reset"><svg class="icon" aria-hidden="true">
+                                <use href="#i-reset" />
+                            </svg>Reset</button>
+                    </div>
+                    <div class="toolbar" id="cropOpts" hidden>
+                        <div class="aspects" role="group" aria-label="Crop proportions" id="aspects">
+                            <button class="tbtn" type="button" data-a="0" aria-pressed="true">Free</button>
+                            <button class="tbtn" type="button" data-a="1" aria-pressed="false">1:1</button>
+                            <button class="tbtn" type="button" data-a="1.3333" aria-pressed="false">4:3</button>
+                            <button class="tbtn" type="button" data-a="1.7778" aria-pressed="false">16:9</button>
+                        </div>
+                        <button class="tbtn" type="button" id="clearCrop">Clear crop</button>
+                    </div>
+                    <p class="dims" id="dims" aria-live="polite"></p>
+                </div>
+            </div>
+            <aside class="side" id="side" hidden>
+                <div class="card">
+                    <fieldset id="sizeSet">
+                        <legend class="label">Size in pixels</legend>
+                        <div class="sizes">
+                            <div class="field"><label for="w">Width</label><input id="w" inputmode="numeric"
+                                    autocomplete="off"></div>
+                            <button class="link" type="button" id="lock" aria-pressed="true"
+                                aria-label="Keep proportions" title="Keep proportions"><svg class="icon"
+                                    aria-hidden="true">
+                                    <use href="#i-link" />
+                                </svg></button>
+                            <div class="field"><label for="h">Height</label><input id="h" inputmode="numeric"
+                                    autocomplete="off"></div>
+                        </div>
+                        <p class="hint" id="sizeHint"></p>
+                    </fieldset>
+                    <div style="margin-top:1rem"><span class="label">Presets</span>
+                        <div class="presets" id="presets"></div>
+                    </div>
+                    <div id="qWrap" style="margin-top:1.1rem">
+                        <div class="qrow"><label for="range" class="label" style="margin:0">Quality</label><b
+                                id="rangeVal">90%</b></div>
+                        <input type="range" id="range" min="10" max="100" step="1" value="90">
+                    </div>
+                    <p class="hint" id="qNote" hidden>PNG is lossless, so there is no quality setting.</p>
+                </div>
+                <div id="progressBox" hidden>
+                    <div class="status"><span id="pLabel">Resizing…</span><span id="pPct">0%</span></div>
+                    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0"><i id="barFill"></i></div>
+                </div>
+                <div class="note note--info" id="info" hidden></div>
+                <div class="note note--err" id="err" role="alert" hidden></div>
+                <div class="actions">
+                    <button class="btn" type="button" id="run" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-resize" />
+                        </svg>Resize Image</button>
+                    <button class="btn btn--green" type="button" id="dl" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-down" />
+                        </svg>Download Result</button>
+                    <button class="btn btn--soft" type="button" id="zip" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-zip" />
+                        </svg>Download All (ZIP)</button>
+                </div>
+            </aside>
+            <div class="card list-card" id="listCard" hidden>
+                <div class="list-head">
+                    <h2 id="count">Files</h2><button class="btn btn--soft btn--sm" type="button" id="clear">Clear
+                        all</button>
+                </div>
+                <ul class="files" id="files"></ul>
+            </div>
+        </div>
+        <p class="privacy">Your files are processed locally and are never uploaded or stored.</p>
+    </div>
+</section>

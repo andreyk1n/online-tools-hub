@@ -63,38 +63,24 @@ function replaceAliases() {
 }
 
 function addPageStyles() {
+  const pageStyles = {
+    'image-compressor': 'image-compressor',
+    contacts: 'contacts',
+    'image-converter': 'image-converter',
+    'image-resizer': 'image-resizer'
+  };
+
   return through2.obj(function (file, _, cb) {
     if (file.isBuffer()) {
       const pageName = path.basename(file.path, '.html');
+      const stylesheet = pageStyles[pageName];
 
-      if (pageName === 'image-compressor') {
+      if (stylesheet) {
         let content = file.contents.toString();
 
         content = content.replace(
           '</head>',
-          '  <link rel="stylesheet" href="css/pages/image-compressor.min.css">\n</head>'
-        );
-
-        file.contents = Buffer.from(content);
-      }
-
-      if (pageName === 'contacts') {
-        let content = file.contents.toString();
-
-        content = content.replace(
-          '</head>',
-          '  <link rel="stylesheet" href="css/pages/contacts.min.css">\n</head>'
-        );
-
-        file.contents = Buffer.from(content);
-      }
-
-      if (pageName === 'image-converter') {
-        let content = file.contents.toString();
-
-        content = content.replace(
-          '</head>',
-          '  <link rel="stylesheet" href="css/pages/image-converter.min.css">\n</head>'
+          `  <link rel="stylesheet" href="css/pages/${stylesheet}.min.css">\n</head>`
         );
 
         file.contents = Buffer.from(content);

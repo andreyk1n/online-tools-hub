@@ -59,7 +59,646 @@
         "icon": "resize",
         "description": "Set exact dimensions, crop and rotate JPG, PNG, WebP and AVIF images, one at a time or in batches. Everything runs in your browser."
         })
+
+        @@include('components/image-resizer.html')
     </main>
 
     @@include('partials/footer.html')
+
+
+    <script>
+
+        (() => {
+
+            const $ = (id) => document.getElementById(id);
+
+            const MAX_BYTES = 50 * 1024 * 1024, MAX_FILES = 30, MAX_SIDE = 8000;
+
+            const BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif' };
+
+            const LABEL = { 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP', 'image/avif': 'AVIF' };
+
+            const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
+
+            const LOSSY = new Set(['image/jpeg', 'image/webp', 'image/avif']);
+
+            const PRESETS = [['50%', 'pct', .5], ['25%', 'pct', .25], ['Full HD', 1920, 1080], ['HD', 1280, 720], ['Square 1080', 1080, 1080], ['4:3 · 800×600', 800, 600], ['Icon 512', 512, 512], ['Thumb 150', 150, 150]];
+
+            const items = []; let active = null, busy = false, uid = 0, avifOK = false, editing = false, aspect = 0;
+
+            const S = { W: '', H: '', lock: true, driver: 'w', touched: false }; // driver: w | h | box
+
+            $('year').textContent = new Date().getFullYear();
+
+
+
+            const fmtBytes = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+
+            const show = (el, t) => { el.hidden = !t; if (t) el.textContent = t; };
+
+            const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
+
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+            const outTypeOf = (it) => it.type === 'image/avif' && !avifOK ? 'image/webp' : it.type;
+
+
+
+            const probe = document.createElement('canvas'); probe.width = probe.height = 2;
+
+            probe.toBlob((b) => { avifOK = !!b && b.type === 'image/avif'; refresh(); }, 'image/avif');
+
+
+
+            // ---------- geometry ----------
+
+            const rotated = (it) => it.rot % 180 ? [it.nh, it.nw] : [it.nw, it.nh];
+
+            function eff(it) { // size of the source area after rotation and crop
+
+                const [rw, rh] = rotated(it); if (!it.crop) return [rw, rh];
+
+                return [Math.max(1, Math.round(it.crop.w * rw)), Math.max(1, Math.round(it.crop.h * rh))];
+
+            }
+
+            function outSize(it) {
+
+                const [sw, sh] = eff(it), W = +S.W, H = +S.H;
+
+                if (!W || !H) return null;
+
+                if (!S.lock) return [W, H];
+
+                if (S.driver === 'w') return [W, Math.max(1, Math.round(W * sh / sw))];
+
+                if (S.driver === 'h') return [Math.max(1, Math.round(H * sw / sh)), H];
+
+                const k = Math.min(W / sw, H / sh); return [Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k))];
+
+            }
+
+
+
+            // ---------- intake ----------
+
+            const typeOf = (f) => BY_EXT[(f.name.split('.').pop() || '').toLowerCase()] || (Object.keys(LABEL).includes(f.type) ? f.type : '');
+
+            function addFiles(list) {
+
+                const problems = [];
+
+                for (const f of list) {
+
+                    if (items.length >= MAX_FILES) { problems.push(`Only ${MAX_FILES} files can be added at once.`); break; }
+
+                    const type = typeOf(f);
+
+                    if (!type) { problems.push(`“${f.name}” is not supported (use JPG, PNG, WebP or AVIF).`); continue; }
+
+                    if (!f.size) { problems.push(`“${f.name}” is empty.`); continue; }
+
+                    if (f.size > MAX_BYTES) { problems.push(`“${f.name}” is larger than 50 MB.`); continue; }
+
+                    const it = { id: ++uid, file: f, type, url: URL.createObjectURL(f), nw: 0, nh: 0, rot: 0, crop: null, result: null, outType: '', status: 'queued', err: '' };
+
+                    items.push(it); $('files').appendChild(buildRow(it));
+
+                }
+
+                show($('addErr'), [...new Set(problems)].join(' '));
+
+                if (!active && items.length) setActive(items[0]); else refresh();
+
+            }
+
+            $('pick').addEventListener('click', () => $('file').click());
+
+            $('file').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+
+            const drop = $('drop');
+
+            document.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+
+            document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('is-over'); });
+
+            document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); if (!busy && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+
+
+
+            // ---------- list ----------
+
+            function buildRow(it) {
+
+                const li = mk('li', 'file'), main = mk('button', 'rowmain'); main.type = 'button';
+
+                const th = mk('div', 'thumb'), img = mk('img'); img.alt = ''; img.src = it.url; img.loading = 'lazy';
+
+                img.onload = () => { it.nw = img.naturalWidth; it.nh = img.naturalHeight; if (it === active && !it.bmp) loadPreview(it); updateRow(it); if (it === active) syncFields(true); };
+
+                img.onerror = () => fail(it, `This ${LABEL[it.type]} could not be read. It may be damaged${it.type === 'image/avif' ? ' or AVIF may not be supported by your browser' : ''}.`);
+
+                th.append(img);
+
+                const info = mk('div', 'finfo'), name = mk('p', 'fname', it.file.name); name.title = it.file.name;
+
+                const meta = mk('p', 'fmeta'), bar = mk('div', 'bar'), fill = mk('i'); bar.append(fill); bar.hidden = true;
+
+                info.append(name, meta, bar); main.append(th, info); main.addEventListener('click', () => { if (!busy) setActive(it); });
+
+                const rm = mk('button', 'iconbtn'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + it.file.name);
+
+                rm.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>'; rm.addEventListener('click', () => removeItem(it));
+
+                li.append(main, rm); it.els = { li, main, meta, bar, fill, rm }; updateRow(it); return li;
+
+            }
+
+            function fail(it, msg) { it.status = 'error'; it.err = msg; it.fatal = true; it.result = null; updateRow(it); refresh(); }
+
+            function updateRow(it) {
+
+                const { li, main, meta, bar, rm } = it.els, to = it.outType || outTypeOf(it);
+
+                li.classList.toggle('is-active', it === active); li.classList.toggle('is-done', it.status === 'done'); li.classList.toggle('is-error', it.status === 'error');
+
+                main.setAttribute('aria-current', it === active ? 'true' : 'false'); main.disabled = busy;
+
+                meta.className = 'fmeta'; meta.textContent = '';
+
+                const dims = it.nw ? `${it.nw}×${it.nh}` : '…', o = it.nw && outSize(it);
+
+                if (it.status === 'done') {
+
+                    meta.classList.add('is-ok'); meta.append(`${dims} · ${fmtBytes(it.file.size)} → `, mk('b', '', `${it.result.w}×${it.result.h} · ${fmtBytes(it.result.blob.size)}`));
+
+                } else if (it.status === 'error') { meta.classList.add('is-err'); meta.textContent = it.err; }
+
+                else if (it.status === 'working') meta.textContent = 'Resizing…';
+
+                else meta.textContent = `${LABEL[it.type]} · ${dims} · ${fmtBytes(it.file.size)}${o ? ` → ${o[0]}×${o[1]}` : ''}`;
+
+                bar.hidden = it.status !== 'working'; rm.disabled = busy;
+
+            }
+
+            function removeItem(it) {
+
+                if (busy) return; const i = items.indexOf(it); if (i < 0) return;
+
+                items.splice(i, 1); URL.revokeObjectURL(it.url); if (it.bmp) it.bmp.close();
+
+                const li = it.els.li; li.classList.add('is-leaving'); setTimeout(() => li.remove(), 200);
+
+                if (active === it) { active = null; if (items.length) setActive(items[Math.min(i, items.length - 1)]); else { editing = false; refresh(); } } else refresh();
+
+            }
+
+            $('clear').addEventListener('click', () => {
+
+                if (busy) return; items.splice(0).forEach((it) => { URL.revokeObjectURL(it.url); if (it.bmp) it.bmp.close(); });
+
+                $('files').textContent = ''; active = null; editing = false; S.touched = false; show($('err'), ''); $('progressBox').hidden = true; refresh();
+
+            });
+
+
+
+            // ---------- preview & crop ----------
+
+            const canvas = $('canvas'), stage = $('stage'), cropEl = $('crop');
+
+            let DW = 0, DH = 0, scale = 1;
+
+            async function setActive(it) {
+
+                if (active && active !== it && active.bmp) { active.bmp.close(); active.bmp = null; }
+
+                active = it; editing = false; items.forEach(updateRow); refresh(); loadPreview(it);
+
+            }
+
+            async function loadPreview(it) {
+
+                if (it.bmp || it.status === 'error') { render(); return; }
+
+                try { const b = await createImageBitmap(it.file); if (active !== it) { b.close(); return; } it.bmp = b; it.nw = b.width; it.nh = b.height; syncFields(true); render(); updateRow(it); }
+
+                catch { fail(it, `This ${LABEL[it.type]} could not be decoded. It may be damaged${it.type === 'image/avif' ? ' or AVIF may not be supported by your browser' : ''}.`); render(); }
+
+            }
+
+            function render() {
+
+                const it = active; $('prev').hidden = $('side').hidden = $('listCard').hidden = !items.length;
+
+                if (!it || !it.bmp) { cropEl.hidden = true; return; }
+
+                const [rw, rh] = rotated(it), box = $('stagewrap'), maxW = Math.max(120, box.clientWidth - 32), maxH = 440;
+
+                scale = Math.min(maxW / rw, maxH / rh, 1.5); DW = Math.round(rw * scale); DH = Math.round(rh * scale);
+
+                const dpr = window.devicePixelRatio || 1; canvas.width = DW * dpr; canvas.height = DH * dpr; canvas.style.width = DW + 'px'; canvas.style.height = DH + 'px';
+
+                stage.style.width = DW + 'px'; stage.style.height = DH + 'px';
+
+                const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingQuality = 'high';
+
+                ctx.save(); ctx.translate(DW / 2, DH / 2); ctx.rotate(it.rot * Math.PI / 180); ctx.drawImage(it.bmp, -it.nw * scale / 2, -it.nh * scale / 2, it.nw * scale, it.nh * scale); ctx.restore();
+
+                placeCrop(); showDims();
+
+            }
+
+            function placeCrop() {
+
+                const it = active, c = it && it.crop; cropEl.hidden = !c; cropEl.classList.toggle('is-edit', editing);
+
+                if (!c) return; Object.assign(cropEl.style, { left: c.x * DW + 'px', top: c.y * DH + 'px', width: c.w * DW + 'px', height: c.h * DH + 'px' });
+
+            }
+
+            function showDims() {
+
+                const it = active, el = $('dims'); el.textContent = ''; if (!it || !it.nw) return;
+
+                const [sw, sh] = eff(it), o = outSize(it), add = (k, v) => { const s = mk('span', '', k + ' '); s.append(mk('b', '', v)); el.append(s); };
+
+                add('Original', `${it.nw} × ${it.nh} px`); if (it.crop || it.rot) add(it.crop ? 'Crop' : 'Rotated', `${sw} × ${sh} px`); if (o) add('New', `${o[0]} × ${o[1]} px`);
+
+            }
+
+            window.addEventListener('resize', () => { if (active && active.bmp) render(); });
+
+
+
+            // crop interaction (display pixels)
+
+            let drag = null;
+
+            const rectPx = () => { const c = active.crop; return { x: c.x * DW, y: c.y * DH, w: c.w * DW, h: c.h * DH }; };
+
+            const setRect = (r) => { active.crop = { x: r.x / DW, y: r.y / DH, w: r.w / DW, h: r.h / DH }; placeCrop(); showDims(); };
+
+            const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+            cropEl.addEventListener('pointerdown', (e) => {
+
+                if (!editing || !active.crop) return; e.preventDefault(); cropEl.setPointerCapture(e.pointerId);
+
+                drag = { kind: e.target.dataset.h || 'move', sx: e.clientX, sy: e.clientY, r: rectPx() };
+
+            });
+
+            cropEl.addEventListener('pointermove', (e) => {
+
+                if (!drag) return; const r0 = drag.r, dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+
+                if (drag.kind === 'move') return setRect({ ...r0, x: clamp(r0.x + dx, 0, DW - r0.w), y: clamp(r0.y + dy, 0, DH - r0.h) });
+
+                const k = drag.kind, fx = k.includes('w') ? r0.x + r0.w : r0.x, fy = k.includes('n') ? r0.y + r0.h : r0.y;
+
+                const box = stage.getBoundingClientRect(), px = clamp(e.clientX - box.left, 0, DW), py = clamp(e.clientY - box.top, 0, DH);
+
+                const dirx = px >= fx ? 1 : -1, diry = py >= fy ? 1 : -1, rx = dirx > 0 ? DW - fx : fx, ry = diry > 0 ? DH - fy : fy;
+
+                let w = Math.abs(px - fx), h = Math.abs(py - fy);
+
+                if (aspect) { h = w / aspect; if (h > ry) { h = ry; w = h * aspect; } if (w > rx) { w = rx; h = w / aspect; } }
+
+                w = Math.max(24, Math.min(w, rx)); h = aspect ? w / aspect : Math.max(24, Math.min(h, ry));
+
+                setRect({ x: dirx > 0 ? fx : fx - w, y: diry > 0 ? fy : fy - h, w, h });
+
+            });
+
+            const endDrag = () => { if (!drag) return; drag = null; editChanged(); };
+
+            cropEl.addEventListener('pointerup', endDrag); cropEl.addEventListener('pointercancel', endDrag);
+
+
+
+            function fitAspect() {
+
+                const r = rectPx(); if (!aspect) return;
+
+                let w = Math.min(r.w, r.h * aspect), h = w / aspect; const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+
+                setRect({ x: clamp(cx - w / 2, 0, DW - w), y: clamp(cy - h / 2, 0, DH - h), w, h });
+
+            }
+
+            $('cropBtn').addEventListener('click', () => {
+
+                if (!active || !active.bmp) return; editing = !editing;
+
+                if (editing && !active.crop) { active.crop = { x: .1, y: .1, w: .8, h: .8 }; placeCrop(); fitAspect(); editChanged(); }
+
+                placeCrop(); refresh();
+
+            });
+
+            $('aspects').addEventListener('click', (e) => {
+
+                const b = e.target.closest('button'); if (!b || !active || !active.crop) return;
+
+                aspect = +b.dataset.a; fitAspect(); editChanged(); refresh();
+
+            });
+
+            $('clearCrop').addEventListener('click', () => { if (!active) return; active.crop = null; editing = false; render(); editChanged(); refresh(); });
+
+            const rotate = (d) => { if (!active || !active.bmp) return; active.rot = (active.rot + d + 360) % 360; active.crop = null; editing = false; render(); editChanged(); refresh(); };
+
+            $('rotL').addEventListener('click', () => rotate(-90)); $('rotR').addEventListener('click', () => rotate(90));
+
+            $('reset').addEventListener('click', () => {
+
+                if (!active) return; active.rot = 0; active.crop = null; editing = false; aspect = 0;
+
+                S.touched = false; S.lock = true; S.driver = 'w'; syncFields(true); render(); editChanged(); refresh();
+
+            });
+
+            function editChanged() { // an edit makes the previous result stale
+
+                if (active && active.status === 'done') { active.status = 'queued'; active.result = null; }
+
+                syncFields(); showDims(); items.forEach(updateRow); refresh();
+
+            }
+
+
+
+            // ---------- size fields ----------
+
+            function syncFields(init) {
+
+                const it = active; if (!it || !it.nw) return;
+
+                if (!S.touched) { const [sw, sh] = eff(it); S.W = sw; S.H = sh; S.driver = 'w'; }
+
+                else if (S.lock && S.W && S.H) { const [sw, sh] = eff(it); if (S.driver === 'w') S.H = Math.max(1, Math.round(S.W * sh / sw)); else if (S.driver === 'h') S.W = Math.max(1, Math.round(S.H * sw / sh)); }
+
+                $('w').value = S.W; $('h').value = S.H; $('lock').setAttribute('aria-pressed', S.lock);
+
+                $('sizeHint').textContent = S.lock ? (S.driver === 'box' ? 'Images are scaled to fit inside this box, keeping proportions.' : 'Proportions are kept. In a batch each image gets the same ' + (S.driver === 'w' ? 'width' : 'height') + '.') : 'Exact size: the image may be stretched.';
+
+                validate(); items.forEach(updateRow); showDims();
+
+            }
+
+            function validate() {
+
+                let ok = true, msg = '';
+
+                for (const id of ['w', 'h']) {
+
+                    const v = $(id).value.trim(), n = +v, bad = !/^\d+$/.test(v) || n < 1 || n > MAX_SIDE; $(id).setAttribute('aria-invalid', bad);
+
+                    if (bad) { ok = false; msg = `Enter a whole number from 1 to ${MAX_SIDE} px.`; }
+
+                }
+
+                show($('err'), msg); return ok;
+
+            }
+
+            function onField(which, val) {
+
+                S.touched = true; S[which === 'w' ? 'W' : 'H'] = val; S.driver = which; invalidateAll();
+
+                if (S.lock && /^\d+$/.test(val) && active && active.nw) {
+
+                    const [sw, sh] = eff(active), n = +val;
+
+                    if (which === 'w') { S.H = Math.max(1, Math.round(n * sh / sw)); $('h').value = S.H; } else { S.W = Math.max(1, Math.round(n * sw / sh)); $('w').value = S.W; }
+
+                }
+
+                $('lock').setAttribute('aria-pressed', S.lock); validate(); items.forEach(updateRow); showDims(); refresh();
+
+            }
+
+            $('w').addEventListener('input', (e) => onField('w', e.target.value.trim()));
+
+            $('h').addEventListener('input', (e) => onField('h', e.target.value.trim()));
+
+            $('lock').addEventListener('click', () => { S.lock = !S.lock; S.touched = true; if (S.driver === 'box') S.driver = 'w'; invalidateAll(); syncFields(); refresh(); });
+
+            PRESETS.forEach(([label, a, b]) => {
+
+                const btn = mk('button', 'tbtn', label); btn.type = 'button';
+
+                btn.addEventListener('click', () => {
+
+                    if (!active || !active.nw) return; S.touched = true; const [sw, sh] = eff(active);
+
+                    if (a === 'pct') { S.W = Math.max(1, Math.round(sw * b)); S.H = Math.max(1, Math.round(sh * b)); S.driver = 'w'; }
+
+                    else { S.W = a; S.H = b; S.driver = 'box'; }
+
+                    invalidateAll(); syncFields(); refresh();
+
+                });
+
+                $('presets').append(btn);
+
+            });
+
+            $('range').addEventListener('input', () => { $('rangeVal').textContent = $('range').value + '%'; invalidateAll(); refresh(); });
+
+            function invalidateAll() {
+
+                items.forEach((it) => { if (it.status === 'done' || (it.status === 'error' && !it.fatal)) { it.status = 'queued'; it.result = null; it.err = ''; } });
+
+            }
+
+
+
+            // ---------- processing ----------
+
+            function refresh() {
+
+                const n = items.length, done = items.filter((i) => i.status === 'done').length, pending = items.filter((i) => i.status === 'queued').length;
+
+                drop.classList.toggle('is-compact', n > 0); $('dropTitle').textContent = n ? 'Add more images' : 'Drop your images here';
+
+                $('prev').hidden = $('side').hidden = $('listCard').hidden = !n; $('count').textContent = `${n} file${n === 1 ? '' : 's'}`;
+
+                const valid = /^\d+$/.test($('w').value) && /^\d+$/.test($('h').value) && +$('w').value >= 1 && +$('h').value >= 1 && +$('w').value <= MAX_SIDE && +$('h').value <= MAX_SIDE;
+
+                const t = active ? outTypeOf(active) : 'image/webp';
+
+                $('qWrap').hidden = !LOSSY.has(t); $('qNote').hidden = LOSSY.has(t);
+
+                const notes = []; if (items.some((i) => outTypeOf(i) === 'image/jpeg')) notes.push('JPG has no transparency, so transparent areas become white.');
+
+                if (!avifOK && items.some((i) => i.type === 'image/avif')) notes.push('This browser cannot encode AVIF, so AVIF images are saved as WebP.');
+
+                show($('info'), notes.join(' '));
+
+                $('run').disabled = busy || !pending || !valid; $('dl').disabled = busy || !(active && active.status === 'done'); $('zip').disabled = busy || done < 1;
+
+                $('zip').lastChild.textContent = done === 1 ? 'Download ZIP' : 'Download All (ZIP)';
+
+                ['pick', 'clear', 'cropBtn', 'rotL', 'rotR', 'reset', 'lock', 'clearCrop'].forEach((id) => $(id).disabled = busy);
+
+                $('w').disabled = $('h').disabled = $('range').disabled = busy; document.querySelectorAll('#presets button').forEach((b) => b.disabled = busy);
+
+                $('cropBtn').setAttribute('aria-pressed', editing); $('cropOpts').hidden = !editing;
+
+                document.querySelectorAll('#aspects button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.a === aspect));
+
+                items.forEach((i) => i.els && (i.els.rm.disabled = busy, i.els.main.disabled = busy));
+
+            }
+
+
+
+            const toBlob = (c, t, q) => new Promise((res) => c.toBlob(res, t, q));
+
+            async function resizeOne(it, setP) {
+
+                const to = outTypeOf(it), q = +$('range').value / 100; it.outType = to;
+
+                const [rw, rh] = rotated(it), [ow, oh] = outSize(it);
+
+                if (ow > MAX_SIDE || oh > MAX_SIDE) throw new Error(`The result would exceed ${MAX_SIDE} px on one side. Choose a smaller size.`);
+
+                if (ow * oh > 100e6) throw new Error('The result is too large to create in the browser.');
+
+                setP(15); let bmp; try { bmp = await createImageBitmap(it.file); } catch { throw new Error(`This ${LABEL[it.type]} could not be decoded.`); }
+
+                await frame(); setP(40);
+
+                let src = bmp; if (it.rot) { src = document.createElement('canvas'); src.width = rw; src.height = rh; const g = src.getContext('2d'); g.translate(rw / 2, rh / 2); g.rotate(it.rot * Math.PI / 180); g.drawImage(bmp, -it.nw / 2, -it.nh / 2); }
+
+                const c = it.crop || { x: 0, y: 0, w: 1, h: 1 }, out = document.createElement('canvas'); out.width = ow; out.height = oh;
+
+                const ctx = out.getContext('2d'); if (!ctx) throw new Error('Could not create a drawing surface.');
+
+                if (to === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, ow, oh); }
+
+                ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, c.x * rw, c.y * rh, c.w * rw, c.h * rh, 0, 0, ow, oh); bmp.close(); await frame();
+
+                setP(75); const blob = await toBlob(out, to, LOSSY.has(to) ? q : undefined);
+
+                if (!blob || blob.type !== to) throw new Error(`Your browser cannot encode ${LABEL[to]}. Try another browser.`);
+
+                setP(100); return { blob, w: ow, h: oh };
+
+            }
+
+            $('run').addEventListener('click', async () => {
+
+                const todo = items.filter((i) => i.status === 'queued'); if (!todo.length || busy || !validate()) return;
+
+                busy = true; refresh(); let ok = 0, bad = 0; show($('err'), '');
+
+                for (let n = 0; n < todo.length; n++) {
+
+                    const it = todo[n], overall = (p) => { const v = ((n + p / 100) / todo.length) * 100; $('barFill').style.width = v + '%'; $('pPct').textContent = Math.round(v) + '%'; $('bar').setAttribute('aria-valuenow', Math.round(v)); };
+
+                    $('progressBox').hidden = false; $('pLabel').textContent = `Resizing ${n + 1} of ${todo.length}…`; overall(0); it.status = 'working'; updateRow(it);
+
+                    try { it.result = await resizeOne(it, (p) => { it.els.fill.style.width = p + '%'; overall(p); }); it.status = 'done'; ok++; }
+
+                    catch (e) { it.status = 'error'; it.err = e.message || 'Processing failed.'; it.result = null; it.fatal = true; bad++; }
+
+                    updateRow(it);
+
+                }
+
+                $('pLabel').textContent = bad ? `Finished: ${ok} done, ${bad} failed` : `All ${ok} resized`; $('barFill').style.width = '100%'; $('pPct').textContent = '100%';
+
+                if (bad) show($('err'), `${bad} file${bad > 1 ? 's' : ''} could not be processed. See the messages in the list.`);
+
+                busy = false; refresh();
+
+            });
+
+
+
+            // ---------- saving ----------
+
+            const outName = (it, taken) => {
+
+                const base = (it.file.name.replace(/\.[^.]+$/, '') || 'image') + `-${it.result.w}x${it.result.h}`, ext = EXT[it.outType]; let nm = `${base}.${ext}`, k = 1;
+
+                while (taken && taken.has(nm.toLowerCase())) nm = `${base}-${k++}.${ext}`; taken && taken.add(nm.toLowerCase()); return nm;
+
+            };
+
+            async function save(filename, blob) {
+
+                try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename, data: blob }); return; } }
+
+                catch (e) {
+
+                    if (e && e.code === 'declined') return;
+
+                    show($('err'), e && e.code === 'rejected_extension' ? 'This preview cannot save .avif files directly. Use the ZIP download, or run the page on your own site.' : 'The file could not be saved. Please try again.'); return;
+
+                }
+
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+
+            }
+
+            $('dl').addEventListener('click', () => { if (active && active.result) { show($('err'), ''); save(outName(active), active.result.blob); } });
+
+
+
+            const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+
+            const crc32 = (u) => { let c = ~0; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+
+            async function makeZip(files) { // stored ZIP, images are already compressed
+
+                const enc = new TextEncoder(), parts = [], central = []; let offset = 0, cd = 0;
+
+                const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+
+                for (const f of files) {
+
+                    const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data), lh = new DataView(new ArrayBuffer(30));
+
+                    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true);
+
+                    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); parts.push(lh.buffer, name, data);
+
+                    const ch = new DataView(new ArrayBuffer(46));
+
+                    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(12, time, true); ch.setUint16(14, date, true);
+
+                    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+
+                    central.push(ch.buffer, name); offset += 30 + name.length + data.length; cd += 46 + name.length;
+
+                }
+
+                const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cd, true); end.setUint32(16, offset, true);
+
+                return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+
+            }
+
+            $('zip').addEventListener('click', async () => {
+
+                const done = items.filter((i) => i.status === 'done'); if (!done.length) return; show($('err'), ''); const taken = new Set();
+
+                try { await save('resized-images.zip', await makeZip(done.map((it) => ({ name: outName(it, taken), blob: it.result.blob })))); }
+
+                catch { show($('err'), 'The ZIP archive could not be created. Try downloading files one by one.'); }
+
+            });
+
+
+
+            refresh();
+
+        })();
+
+    </script>
 </div>
