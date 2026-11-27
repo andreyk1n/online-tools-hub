@@ -1,13 +1,65 @@
 @@include('partials/head.html', {
-  "title": "Image Resizer — Online Tools Hub",
-  "description": "Resize, crop and rotate JPG, PNG, WebP and AVIF images in your browser. Batch processing and ZIP download, no uploads."
+"title": "Image Resizer — Online Tools Hub",
+"description": "Resize, crop and rotate JPG, PNG, WebP and AVIF images in your browser. Batch processing and ZIP download, no uploads."
 })
 
 <div class="wrapper">
-  @@include('partials/header.html')
+    @@include('partials/header.html')
 
-  <main class="main">
-  </main>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
 
-  @@include('partials/footer.html')
+            <symbol id="i-wand" viewBox="0 0 24 24">
+                <path d="m15 4 5 5L9 20H4v-5L15 4z" />
+            </symbol>
+            <symbol id="i-resize" viewBox="0 0 24 24">
+                <path
+                    d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+            </symbol>
+            <symbol id="i-upload" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </symbol>
+            <symbol id="i-down" viewBox="0 0 24 24">
+                <path d="M12 5v14M19 12l-7 7-7-7" />
+            </symbol>
+            <symbol id="i-x" viewBox="0 0 24 24">
+                <path d="M18 6 6 18M6 6l12 12" />
+            </symbol>
+            <symbol id="i-zip" viewBox="0 0 24 24">
+                <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4" />
+            </symbol>
+            <symbol id="i-crop" viewBox="0 0 24 24">
+                <path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" />
+            </symbol>
+            <symbol id="i-rl" viewBox="0 0 24 24">
+                <path d="M1 4v6h6" />
+                <path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10" />
+            </symbol>
+            <symbol id="i-rr" viewBox="0 0 24 24">
+                <path d="M23 4v6h-6" />
+                <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
+            </symbol>
+            <symbol id="i-reset" viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+            </symbol>
+            <symbol id="i-link" viewBox="0 0 24 24">
+                <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
+                <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
+            </symbol>
+
+        </defs>
+    </svg>
+
+
+    <main class="main">
+        @@include('components/intro.html', {
+        "titleFirst": "Image",
+        "titleSecond": "Resizer",
+        "icon": "resize",
+        "description": "Set exact dimensions, crop and rotate JPG, PNG, WebP and AVIF images, one at a time or in batches. Everything runs in your browser."
+        })
+    </main>
+
+    @@include('partials/footer.html')
 </div>
