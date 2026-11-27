@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-  <title>Online Tools Hub — безкоштовні онлайн-інструменти</title>
-  <meta name="description" content="Безкоштовні онлайн-інструменти для зображень, відео, тексту й файлів. Без реєстрації та встановлення.">
+  <title>@@title</title>
+  <meta name="description" content="@@description">
   <meta name="theme-color" content="#fdfbf6">
 
   <link rel="apple-touch-icon" sizes="180x180" href="./images/favicons/apple-touch-icon.png">
@@ -205,433 +205,433 @@
 
 
 
-<script>
+    <script>
 
-(() => {
+        (() => {
 
-const $ = (id) => document.getElementById(id);
+            const $ = (id) => document.getElementById(id);
 
-const MAX_BYTES = 50 * 1024 * 1024, MAX_FILES = 30;
+            const MAX_BYTES = 50 * 1024 * 1024, MAX_FILES = 30;
 
-const BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' };
+            const BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' };
 
-const LABEL = { 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/avif': 'AVIF' };
+            const LABEL = { 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/avif': 'AVIF' };
 
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
+            const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
-const LOSSY = new Set(['image/jpeg', 'image/webp', 'image/avif']);
+            const LOSSY = new Set(['image/jpeg', 'image/webp', 'image/avif']);
 
-const items = []; let busy = false, uid = 0, avifOK = false;
+            const items = []; let busy = false, uid = 0, avifOK = false;
 
-$('year').textContent = new Date().getFullYear();
+            $('year').textContent = new Date().getFullYear();
 
-  
 
-const fmtBytes = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
 
-const show = (el, t) => { el.hidden = !t; if (t) el.textContent = t; };
+            const fmtBytes = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
 
-const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
+            const show = (el, t) => { el.hidden = !t; if (t) el.textContent = t; };
 
-const target = () => document.querySelector('input[name=fmt]:checked').value;
+            const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
 
-const quality = () => +$('range').value;
+            const target = () => document.querySelector('input[name=fmt]:checked').value;
 
-const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+            const quality = () => +$('range').value;
 
-  
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-// AVIF encoding support check
 
-const probe = document.createElement('canvas'); probe.width = probe.height = 2;
 
-probe.toBlob((b) => {
+            // AVIF encoding support check
 
-avifOK = !!b && b.type === 'image/avif';
+            const probe = document.createElement('canvas'); probe.width = probe.height = 2;
 
-$('avifOpt').disabled = !avifOK; syncSettings();
+            probe.toBlob((b) => {
 
-}, 'image/avif');
+                avifOK = !!b && b.type === 'image/avif';
 
-$('avifOpt').disabled = true;
+                $('avifOpt').disabled = !avifOK; syncSettings();
 
-  
+            }, 'image/avif');
 
-function syncSettings() {
+            $('avifOpt').disabled = true;
 
-const t = target();
 
-$('qWrap').hidden = !LOSSY.has(t); $('qNote').hidden = LOSSY.has(t);
 
-show($('fmtHint'), avifOK ? '' : 'AVIF output is unavailable because this browser cannot encode AVIF.');
+            function syncSettings() {
 
-$('fmtHint').hidden = avifOK;
+                const t = target();
 
-const jpgNote = t === 'image/jpeg' ? 'JPG has no transparency, so transparent areas become white.' : '';
+                $('qWrap').hidden = !LOSSY.has(t); $('qNote').hidden = LOSSY.has(t);
 
-show($('info'), jpgNote);
+                show($('fmtHint'), avifOK ? '' : 'AVIF output is unavailable because this browser cannot encode AVIF.');
 
-}
+                $('fmtHint').hidden = avifOK;
 
-document.querySelectorAll('input[name=fmt]').forEach((r) => r.addEventListener('change', () => { syncSettings(); invalidate(); }));
+                const jpgNote = t === 'image/jpeg' ? 'JPG has no transparency, so transparent areas become white.' : '';
 
-$('range').addEventListener('input', () => { $('rangeVal').textContent = $('range').value + '%'; invalidate(); });
+                show($('info'), jpgNote);
 
-  
+            }
 
-// ---------- adding files ----------
+            document.querySelectorAll('input[name=fmt]').forEach((r) => r.addEventListener('change', () => { syncSettings(); invalidate(); }));
 
-const typeOf = (f) => BY_EXT[(f.name.split('.').pop() || '').toLowerCase()] || (Object.keys(LABEL).includes(f.type) ? f.type : '');
+            $('range').addEventListener('input', () => { $('rangeVal').textContent = $('range').value + '%'; invalidate(); });
 
-function addFiles(list) {
 
-const problems = [];
 
-for (const f of list) {
+            // ---------- adding files ----------
 
-if (items.length >= MAX_FILES) { problems.push(`Only ${MAX_FILES} files can be added at once.`); break; }
+            const typeOf = (f) => BY_EXT[(f.name.split('.').pop() || '').toLowerCase()] || (Object.keys(LABEL).includes(f.type) ? f.type : '');
 
-const type = typeOf(f);
+            function addFiles(list) {
 
-if (!type) { problems.push(`“${f.name}” is not a supported format (use JPG, PNG, WebP, SVG or AVIF).`); continue; }
+                const problems = [];
 
-if (!f.size) { problems.push(`“${f.name}” is empty.`); continue; }
+                for (const f of list) {
 
-if (f.size > MAX_BYTES) { problems.push(`“${f.name}” is larger than 50 MB.`); continue; }
+                    if (items.length >= MAX_FILES) { problems.push(`Only ${MAX_FILES} files can be added at once.`); break; }
 
-const it = { id: ++uid, file: f, type, url: URL.createObjectURL(f), result: null, outType: '', status: 'queued', err: '' };
+                    const type = typeOf(f);
 
-items.push(it); $('files').appendChild(buildRow(it));
+                    if (!type) { problems.push(`“${f.name}” is not a supported format (use JPG, PNG, WebP, SVG or AVIF).`); continue; }
 
-}
+                    if (!f.size) { problems.push(`“${f.name}” is empty.`); continue; }
 
-show($('addErr'), [...new Set(problems)].join(' '));
+                    if (f.size > MAX_BYTES) { problems.push(`“${f.name}” is larger than 50 MB.`); continue; }
 
-refresh();
+                    const it = { id: ++uid, file: f, type, url: URL.createObjectURL(f), result: null, outType: '', status: 'queued', err: '' };
 
-}
+                    items.push(it); $('files').appendChild(buildRow(it));
 
-$('pick').addEventListener('click', () => $('file').click());
+                }
 
-$('file').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+                show($('addErr'), [...new Set(problems)].join(' '));
 
-const drop = $('drop');
+                refresh();
 
-document.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+            }
 
-document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('is-over'); });
+            $('pick').addEventListener('click', () => $('file').click());
 
-document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); if (!busy && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+            $('file').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
 
-  
+            const drop = $('drop');
 
-// ---------- rows ----------
+            document.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
 
-function buildRow(it) {
+            document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('is-over'); });
 
-const li = mk('li', 'file'), th = mk('div', 'thumb'), img = mk('img'); img.alt = ''; img.src = it.url; img.loading = 'lazy';
+            document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); if (!busy && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
 
-img.onerror = () => { if (it.status === 'queued') { it.status = 'error'; it.err = `This ${LABEL[it.type]} could not be read. It may be damaged or unsupported by your browser.`; updateRow(it); refresh(); } };
 
-th.append(img);
 
-const info = mk('div', 'finfo'), name = mk('p', 'fname', it.file.name); name.title = it.file.name;
+            // ---------- rows ----------
 
-const meta = mk('p', 'fmeta'), bar = mk('div', 'bar'), fill = mk('i'); bar.append(fill); bar.hidden = true;
+            function buildRow(it) {
 
-info.append(name, meta, bar);
+                const li = mk('li', 'file'), th = mk('div', 'thumb'), img = mk('img'); img.alt = ''; img.src = it.url; img.loading = 'lazy';
 
-const act = mk('div', 'fact'), dl = mk('button', 'btn btn--soft btn--sm', 'Download'); dl.type = 'button'; dl.hidden = true;
+                img.onerror = () => { if (it.status === 'queued') { it.status = 'error'; it.err = `This ${LABEL[it.type]} could not be read. It may be damaged or unsupported by your browser.`; updateRow(it); refresh(); } };
 
-dl.addEventListener('click', () => saveFile(it));
+                th.append(img);
 
-const rm = mk('button', 'iconbtn'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + it.file.name);
+                const info = mk('div', 'finfo'), name = mk('p', 'fname', it.file.name); name.title = it.file.name;
 
-rm.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>';
+                const meta = mk('p', 'fmeta'), bar = mk('div', 'bar'), fill = mk('i'); bar.append(fill); bar.hidden = true;
 
-rm.addEventListener('click', () => removeItem(it));
+                info.append(name, meta, bar);
 
-act.append(dl, rm); li.append(th, info, act);
+                const act = mk('div', 'fact'), dl = mk('button', 'btn btn--soft btn--sm', 'Download'); dl.type = 'button'; dl.hidden = true;
 
-it.els = { li, meta, bar, fill, dl, rm }; updateRow(it); return li;
+                dl.addEventListener('click', () => saveFile(it));
 
-}
+                const rm = mk('button', 'iconbtn'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + it.file.name);
 
-function updateRow(it) {
+                rm.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>';
 
-const { li, meta, bar, dl, rm } = it.els, to = it.outType || target();
+                rm.addEventListener('click', () => removeItem(it));
 
-li.classList.toggle('is-done', it.status === 'done'); li.classList.toggle('is-error', it.status === 'error');
+                act.append(dl, rm); li.append(th, info, act);
 
-meta.className = 'fmeta'; meta.textContent = '';
+                it.els = { li, meta, bar, fill, dl, rm }; updateRow(it); return li;
 
-if (it.status === 'done') {
+            }
 
-const d = (1 - it.result.size / it.file.size) * 100; meta.classList.add('is-ok');
+            function updateRow(it) {
 
-meta.append(`${LABEL[it.type]} ${fmtBytes(it.file.size)} → `, mk('b', '', `${LABEL[to]} ${fmtBytes(it.result.size)}`), ` (${d >= 0 ? '−' : '+'}${Math.abs(d).toFixed(0)}%)`);
+                const { li, meta, bar, dl, rm } = it.els, to = it.outType || target();
 
-} else if (it.status === 'error') { meta.classList.add('is-err'); meta.textContent = it.err; }
+                li.classList.toggle('is-done', it.status === 'done'); li.classList.toggle('is-error', it.status === 'error');
 
-else if (it.status === 'working') meta.textContent = `Converting ${LABEL[it.type]} → ${LABEL[to]}…`;
+                meta.className = 'fmeta'; meta.textContent = '';
 
-else meta.textContent = `${LABEL[it.type]} · ${fmtBytes(it.file.size)} → ${LABEL[target()]}${it.type === target() ? ' (re-encode)' : ''}`;
+                if (it.status === 'done') {
 
-bar.hidden = it.status !== 'working'; dl.hidden = it.status !== 'done'; rm.disabled = busy;
+                    const d = (1 - it.result.size / it.file.size) * 100; meta.classList.add('is-ok');
 
-}
+                    meta.append(`${LABEL[it.type]} ${fmtBytes(it.file.size)} → `, mk('b', '', `${LABEL[to]} ${fmtBytes(it.result.size)}`), ` (${d >= 0 ? '−' : '+'}${Math.abs(d).toFixed(0)}%)`);
 
-function removeItem(it) {
+                } else if (it.status === 'error') { meta.classList.add('is-err'); meta.textContent = it.err; }
 
-if (busy) return;
+                else if (it.status === 'working') meta.textContent = `Converting ${LABEL[it.type]} → ${LABEL[to]}…`;
 
-const i = items.indexOf(it); if (i < 0) return;
+                else meta.textContent = `${LABEL[it.type]} · ${fmtBytes(it.file.size)} → ${LABEL[target()]}${it.type === target() ? ' (re-encode)' : ''}`;
 
-items.splice(i, 1); URL.revokeObjectURL(it.url);
+                bar.hidden = it.status !== 'working'; dl.hidden = it.status !== 'done'; rm.disabled = busy;
 
-const li = it.els.li; li.classList.add('is-leaving'); setTimeout(() => li.remove(), 200);
+            }
 
-refresh();
+            function removeItem(it) {
 
-}
+                if (busy) return;
 
-$('clear').addEventListener('click', () => {
+                const i = items.indexOf(it); if (i < 0) return;
 
-if (busy) return; items.splice(0).forEach((it) => URL.revokeObjectURL(it.url));
+                items.splice(i, 1); URL.revokeObjectURL(it.url);
 
-$('files').textContent = ''; show($('err'), ''); $('progressBox').hidden = true; refresh();
+                const li = it.els.li; li.classList.add('is-leaving'); setTimeout(() => li.remove(), 200);
 
-});
+                refresh();
 
-  
+            }
 
-function refresh() {
+            $('clear').addEventListener('click', () => {
 
-const n = items.length, done = items.filter((i) => i.status === 'done').length, pending = items.filter((i) => i.status === 'queued').length;
+                if (busy) return; items.splice(0).forEach((it) => URL.revokeObjectURL(it.url));
 
-$('listCard').hidden = !n; drop.classList.toggle('is-compact', n > 0);
+                $('files').textContent = ''; show($('err'), ''); $('progressBox').hidden = true; refresh();
 
-$('dropTitle').textContent = n ? 'Add more images' : 'Drop your images here';
+            });
 
-$('count').textContent = `${n} file${n === 1 ? '' : 's'}`;
 
-$('convert').disabled = busy || !pending; $('zip').disabled = busy || done < 1;
 
-$('zip').lastChild.textContent = done === 1 ? 'Download ZIP' : 'Download All (ZIP)';
+            function refresh() {
 
-$('clear').disabled = busy; $('pick').disabled = busy; items.forEach((i) => i.els && (i.els.rm.disabled = busy));
+                const n = items.length, done = items.filter((i) => i.status === 'done').length, pending = items.filter((i) => i.status === 'queued').length;
 
-}
+                $('listCard').hidden = !n; drop.classList.toggle('is-compact', n > 0);
 
-function invalidate() { // settings changed: results are stale
+                $('dropTitle').textContent = n ? 'Add more images' : 'Drop your images here';
 
-if (busy) return;
+                $('count').textContent = `${n} file${n === 1 ? '' : 's'}`;
 
-items.forEach((it) => { if (it.status === 'done' || (it.status === 'error' && it.result === null && it.err && !it.fatal)) { it.status = 'queued'; it.result = null; it.err = ''; } updateRow(it); });
+                $('convert').disabled = busy || !pending; $('zip').disabled = busy || done < 1;
 
-show($('err'), ''); refresh();
+                $('zip').lastChild.textContent = done === 1 ? 'Download ZIP' : 'Download All (ZIP)';
 
-}
+                $('clear').disabled = busy; $('pick').disabled = busy; items.forEach((i) => i.els && (i.els.rm.disabled = busy));
 
-const lock = (v) => { busy = v; document.querySelectorAll('input[name=fmt]').forEach((r) => r.disabled = v || (r.value === 'image/avif' && !avifOK)); $('range').disabled = v; };
+            }
 
-  
+            function invalidate() { // settings changed: results are stale
 
-// ---------- conversion ----------
+                if (busy) return;
 
-const toBlob = (c, t, q) => new Promise((res) => c.toBlob(res, t, q));
+                items.forEach((it) => { if (it.status === 'done' || (it.status === 'error' && it.result === null && it.err && !it.fatal)) { it.status = 'queued'; it.result = null; it.err = ''; } updateRow(it); });
 
-async function decode(it) {
+                show($('err'), ''); refresh();
 
-if (it.type === 'image/svg+xml') {
+            }
 
-const img = new Image(); img.src = it.url;
+            const lock = (v) => { busy = v; document.querySelectorAll('input[name=fmt]').forEach((r) => r.disabled = v || (r.value === 'image/avif' && !avifOK)); $('range').disabled = v; };
 
-try { await img.decode(); } catch { throw new Error('This SVG could not be rendered. The file may be invalid.'); }
 
-let w = img.naturalWidth || 800, h = img.naturalHeight || 600;
 
-const k = Math.max(1, 1024 / Math.max(w, h)); // render small vectors at a useful size
+            // ---------- conversion ----------
 
-return { src: img, w: Math.round(w * k), h: Math.round(h * k) };
+            const toBlob = (c, t, q) => new Promise((res) => c.toBlob(res, t, q));
 
-}
+            async function decode(it) {
 
-try { const b = await createImageBitmap(it.file); return { src: b, w: b.width, h: b.height, bmp: b }; }
+                if (it.type === 'image/svg+xml') {
 
-catch { throw new Error(it.type === 'image/avif' ? 'Your browser cannot decode AVIF images.' : `This ${LABEL[it.type]} could not be decoded. It may be damaged.`); }
+                    const img = new Image(); img.src = it.url;
 
-}
+                    try { await img.decode(); } catch { throw new Error('This SVG could not be rendered. The file may be invalid.'); }
 
-async function convertOne(it, setP) {
+                    let w = img.naturalWidth || 800, h = img.naturalHeight || 600;
 
-const to = target(), q = quality() / 100; it.outType = to;
+                    const k = Math.max(1, 1024 / Math.max(w, h)); // render small vectors at a useful size
 
-setP(15); const d = await decode(it); await frame();
+                    return { src: img, w: Math.round(w * k), h: Math.round(h * k) };
 
-if (d.w * d.h > 100e6) throw new Error('Image is too large to convert in the browser (over 100 megapixels).');
+                }
 
-setP(45); const c = document.createElement('canvas'); c.width = d.w; c.height = d.h;
+                try { const b = await createImageBitmap(it.file); return { src: b, w: b.width, h: b.height, bmp: b }; }
 
-const ctx = c.getContext('2d'); if (!ctx) throw new Error('Could not create a drawing surface for this image.');
+                catch { throw new Error(it.type === 'image/avif' ? 'Your browser cannot decode AVIF images.' : `This ${LABEL[it.type]} could not be decoded. It may be damaged.`); }
 
-if (to === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, d.w, d.h); }
+            }
 
-ctx.drawImage(d.src, 0, 0, d.w, d.h); if (d.bmp) d.bmp.close(); await frame();
+            async function convertOne(it, setP) {
 
-setP(75); const blob = await toBlob(c, to, LOSSY.has(to) ? q : undefined);
+                const to = target(), q = quality() / 100; it.outType = to;
 
-if (!blob || blob.type !== to) throw new Error(`Your browser cannot encode ${LABEL[to]}. Try another format or browser.`);
+                setP(15); const d = await decode(it); await frame();
 
-setP(100); return blob;
+                if (d.w * d.h > 100e6) throw new Error('Image is too large to convert in the browser (over 100 megapixels).');
 
-}
+                setP(45); const c = document.createElement('canvas'); c.width = d.w; c.height = d.h;
 
-async function run() {
+                const ctx = c.getContext('2d'); if (!ctx) throw new Error('Could not create a drawing surface for this image.');
 
-const todo = items.filter((i) => i.status === 'queued'); if (!todo.length || busy) return;
+                if (to === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, d.w, d.h); }
 
-lock(true); show($('err'), ''); refresh(); let ok = 0, fail = 0;
+                ctx.drawImage(d.src, 0, 0, d.w, d.h); if (d.bmp) d.bmp.close(); await frame();
 
-for (let n = 0; n < todo.length; n++) {
+                setP(75); const blob = await toBlob(c, to, LOSSY.has(to) ? q : undefined);
 
-const it = todo[n];
+                if (!blob || blob.type !== to) throw new Error(`Your browser cannot encode ${LABEL[to]}. Try another format or browser.`);
 
-const overall = (p) => { const v = ((n + p / 100) / todo.length) * 100; $('barFill').style.width = v + '%'; $('pPct').textContent = Math.round(v) + '%'; $('bar').setAttribute('aria-valuenow', Math.round(v)); };
+                setP(100); return blob;
 
-$('progressBox').hidden = false; $('pLabel').textContent = `Converting ${n + 1} of ${todo.length}…`; overall(0);
+            }
 
-it.status = 'working'; updateRow(it);
+            async function run() {
 
-try {
+                const todo = items.filter((i) => i.status === 'queued'); if (!todo.length || busy) return;
 
-it.result = await convertOne(it, (p) => { it.els.fill.style.width = p + '%'; overall(p); });
+                lock(true); show($('err'), ''); refresh(); let ok = 0, fail = 0;
 
-it.status = 'done'; ok++;
+                for (let n = 0; n < todo.length; n++) {
 
-} catch (e) { it.status = 'error'; it.err = e.message || 'Conversion failed.'; it.result = null; it.fatal = true; fail++; }
+                    const it = todo[n];
 
-updateRow(it);
+                    const overall = (p) => { const v = ((n + p / 100) / todo.length) * 100; $('barFill').style.width = v + '%'; $('pPct').textContent = Math.round(v) + '%'; $('bar').setAttribute('aria-valuenow', Math.round(v)); };
 
-}
+                    $('progressBox').hidden = false; $('pLabel').textContent = `Converting ${n + 1} of ${todo.length}…`; overall(0);
 
-$('pLabel').textContent = fail ? `Finished: ${ok} converted, ${fail} failed` : `All ${ok} converted`;
+                    it.status = 'working'; updateRow(it);
 
-$('barFill').style.width = '100%'; $('pPct').textContent = '100%';
+                    try {
 
-if (fail) show($('err'), `${fail} file${fail > 1 ? 's' : ''} could not be converted. See the messages in the list; you can remove them and continue.`);
+                        it.result = await convertOne(it, (p) => { it.els.fill.style.width = p + '%'; overall(p); });
 
-lock(false); refresh();
+                        it.status = 'done'; ok++;
 
-}
+                    } catch (e) { it.status = 'error'; it.err = e.message || 'Conversion failed.'; it.result = null; it.fatal = true; fail++; }
 
-$('convert').addEventListener('click', run);
+                    updateRow(it);
 
-  
+                }
 
-// ---------- saving ----------
+                $('pLabel').textContent = fail ? `Finished: ${ok} converted, ${fail} failed` : `All ${ok} converted`;
 
-const outName = (it, taken) => {
+                $('barFill').style.width = '100%'; $('pPct').textContent = '100%';
 
-const base = it.file.name.replace(/\.[^.]+$/, '') || 'image', ext = EXT[it.outType]; let nm = `${base}.${ext}`, k = 1;
+                if (fail) show($('err'), `${fail} file${fail > 1 ? 's' : ''} could not be converted. See the messages in the list; you can remove them and continue.`);
 
-while (taken && taken.has(nm.toLowerCase())) nm = `${base}-${k++}.${ext}`;
+                lock(false); refresh();
 
-taken && taken.add(nm.toLowerCase()); return nm;
+            }
 
-};
+            $('convert').addEventListener('click', run);
 
-async function save(filename, blob) {
 
-try {
 
-const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+            // ---------- saving ----------
 
-if (dl) { await dl.save({ filename, data: blob }); return; }
+            const outName = (it, taken) => {
 
-} catch (e) {
+                const base = it.file.name.replace(/\.[^.]+$/, '') || 'image', ext = EXT[it.outType]; let nm = `${base}.${ext}`, k = 1;
 
-if (e && e.code === 'declined') return;
+                while (taken && taken.has(nm.toLowerCase())) nm = `${base}-${k++}.${ext}`;
 
-show($('err'), e && e.code === 'rejected_extension'
+                taken && taken.add(nm.toLowerCase()); return nm;
 
-? 'This preview environment cannot save .avif files directly. Use the ZIP download, or run the page on your own site.'
+            };
 
-: 'The file could not be saved. Please try again.');
+            async function save(filename, blob) {
 
-return;
+                try {
 
-}
+                    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
 
-const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+                    if (dl) { await dl.save({ filename, data: blob }); return; }
 
-document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                } catch (e) {
 
-}
+                    if (e && e.code === 'declined') return;
 
-const saveFile = (it) => { show($('err'), ''); return save(outName(it), it.result); };
+                    show($('err'), e && e.code === 'rejected_extension'
 
-  
+                        ? 'This preview environment cannot save .avif files directly. Use the ZIP download, or run the page on your own site.'
 
-// minimal ZIP writer (stored, no compression: images are already compressed)
+                        : 'The file could not be saved. Please try again.');
 
-const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+                    return;
 
-const crc32 = (u) => { let c = ~0; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+                }
 
-async function makeZip(files) {
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
 
-const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+                document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 
-const now = new Date(), time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+            }
 
-for (const f of files) {
+            const saveFile = (it) => { show($('err'), ''); return save(outName(it), it.result); };
 
-const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data);
 
-const lh = new DataView(new ArrayBuffer(30));
 
-lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+            // minimal ZIP writer (stored, no compression: images are already compressed)
 
-lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+            const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 
-parts.push(lh.buffer, name, data);
+            const crc32 = (u) => { let c = ~0; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
 
-const ch = new DataView(new ArrayBuffer(46));
+            async function makeZip(files) {
 
-ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+                const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
 
-ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+                const now = new Date(), time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
 
-central.push(ch.buffer, name); offset += 30 + name.length + data.length;
+                for (const f of files) {
 
-}
+                    const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data);
 
-const cdSize = central.reduce((s, p) => s + (p.byteLength ?? p.length), 0), end = new DataView(new ArrayBuffer(22));
+                    const lh = new DataView(new ArrayBuffer(30));
 
-end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+                    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
 
-return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+                    lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
 
-}
+                    parts.push(lh.buffer, name, data);
 
-$('zip').addEventListener('click', async () => {
+                    const ch = new DataView(new ArrayBuffer(46));
 
-const done = items.filter((i) => i.status === 'done'); if (!done.length) return;
+                    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
 
-show($('err'), ''); const taken = new Set();
+                    ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
 
-try { await save('converted-images.zip', await makeZip(done.map((it) => ({ name: outName(it, taken), blob: it.result })))); }
+                    central.push(ch.buffer, name); offset += 30 + name.length + data.length;
 
-catch { show($('err'), 'The ZIP archive could not be created. Try downloading files one by one.'); }
+                }
 
-});
+                const cdSize = central.reduce((s, p) => s + (p.byteLength ?? p.length), 0), end = new DataView(new ArrayBuffer(22));
 
-  
+                end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
 
-syncSettings(); refresh();
+                return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
 
-})();
+            }
 
-</script>
+            $('zip').addEventListener('click', async () => {
+
+                const done = items.filter((i) => i.status === 'done'); if (!done.length) return;
+
+                show($('err'), ''); const taken = new Set();
+
+                try { await save('converted-images.zip', await makeZip(done.map((it) => ({ name: outName(it, taken), blob: it.result })))); }
+
+                catch { show($('err'), 'The ZIP archive could not be created. Try downloading files one by one.'); }
+
+            });
+
+
+
+            syncSettings(); refresh();
+
+        })();
+
+    </script>
 </div>
