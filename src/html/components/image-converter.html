@@ -1,0 +1,64 @@
+<section class="tool" aria-label="Image converter">
+    <div class="container">
+        <div class="layout">
+            <div class="drop" id="drop">
+                <div class="drop__icon"><svg class="icon" aria-hidden="true">
+                        <use href="#i-upload" />
+                    </svg></div>
+                <h2 class="drop__title" id="dropTitle">Drop your images here</h2>
+                <p class="drop__hint">JPG, PNG, WebP, SVG or AVIF · up to 50 MB each · up to 30 files</p>
+                <button class="btn" type="button" id="pick">Choose images</button>
+                <input type="file" id="file" multiple
+                    accept=".jpg,.jpeg,.png,.webp,.svg,.avif,image/jpeg,image/png,image/webp,image/svg+xml,image/avif"
+                    hidden>
+                <div class="note note--err" id="addErr" role="alert" hidden></div>
+            </div>
+            <aside class="side">
+                <div class="card">
+                    <fieldset id="fmtSet">
+                        <legend class="label">Convert to</legend>
+                        <div class="formats">
+                            <label class="fmt"><input type="radio" name="fmt"
+                                    value="image/jpeg"><span>JPG</span></label>
+                            <label class="fmt"><input type="radio" name="fmt" value="image/png"><span>PNG</span></label>
+                            <label class="fmt"><input type="radio" name="fmt" value="image/webp"
+                                    checked><span>WebP</span></label>
+                            <label class="fmt"><input type="radio" name="fmt" value="image/avif"
+                                    id="avifOpt"><span>AVIF</span></label>
+                        </div>
+                        <p class="hint" id="fmtHint"></p>
+                    </fieldset>
+                    <div id="qWrap" style="margin-top:1.1rem">
+                        <div class="qrow"><label for="range" class="label" style="margin:0">Quality</label><b
+                                id="rangeVal">85%</b></div>
+                        <input type="range" id="range" min="10" max="100" step="1" value="85">
+                    </div>
+                    <p class="hint" id="qNote" hidden>PNG is lossless, so there is no quality setting.</p>
+                </div>
+                <div id="progressBox" hidden>
+                    <div class="status"><span id="pLabel">Converting…</span><span id="pPct">0%</span></div>
+                    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0"><i id="barFill"></i></div>
+                </div>
+                <div class="note note--info" id="info" hidden></div>
+                <div class="note note--err" id="err" role="alert" hidden></div>
+                <div class="actions">
+                    <button class="btn" type="button" id="convert" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-convert" />
+                        </svg>Convert Images</button>
+                    <button class="btn btn--green" type="button" id="zip" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-zip" />
+                        </svg>Download All (ZIP)</button>
+                </div>
+            </aside>
+            <div class="card list-card" id="listCard" hidden>
+                <div class="list-head">
+                    <h2 id="count">Files</h2><button class="btn btn--soft btn--sm" type="button" id="clear">Clear
+                        all</button>
+                </div>
+                <ul class="files" id="files"></ul>
+            </div>
+        </div>
+        <p class="privacy">Your files are processed locally and are never uploaded or stored.</p>
+    </div>
+</section>
