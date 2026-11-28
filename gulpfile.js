@@ -67,7 +67,9 @@ function addPageStyles() {
     'image-compressor': 'image-compressor',
     contacts: 'contacts',
     'image-converter': 'image-converter',
-    'image-resizer': 'image-resizer'
+    'image-resizer': 'image-resizer',
+    'privacy-policy': 'privacy-policy',
+    'terms-of-use': 'terms-of-use',
   };
 
   return through2.obj(function (file, _, cb) {
