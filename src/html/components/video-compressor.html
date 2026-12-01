@@ -1,0 +1,92 @@
+<section class="tool" aria-label="Video compressor">
+    <div class="container">
+        <div class="layout">
+            <div class="drop" id="drop">
+                <div class="drop__icon"><svg class="icon" aria-hidden="true">
+                        <use href="#i-upload" />
+                    </svg></div>
+                <h2 class="drop__title" id="dropTitle">Drop your videos here</h2>
+                <p class="drop__hint">MP4, WebM or MOV · up to 1 GB each · up to 10 files</p>
+                <button class="btn" type="button" id="pick">Choose videos</button>
+                <input type="file" id="file" multiple accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
+                    hidden>
+                <div class="note note--err" id="addErr" role="alert" hidden></div>
+            </div>
+            <div class="card prev" id="prev" hidden>
+                <div class="workspace">
+                    <div class="stagewrap"><video id="player" controls playsinline preload="metadata"></video></div>
+                    <div class="toolbar" role="group" aria-label="Preview source">
+                        <button class="tbtn" type="button" id="showOrig" aria-pressed="true">Original</button>
+                        <button class="tbtn" type="button" id="showRes" aria-pressed="false"
+                            disabled>Compressed</button>
+                    </div>
+                    <p class="dims" id="dims" aria-live="polite"></p>
+                </div>
+            </div>
+            <aside class="side" id="side" hidden>
+                <div class="card">
+                    <fieldset id="qSet">
+                        <legend class="label">Quality</legend>
+                        <div class="opts opts--3">
+                            <label class="opt"><input type="radio" name="q" value="high"><span>High</span></label>
+                            <label class="opt"><input type="radio" name="q" value="medium"
+                                    checked><span>Medium</span></label>
+                            <label class="opt"><input type="radio" name="q" value="low"><span>Low</span></label>
+                        </div>
+                        <p class="hint" id="qHint"></p>
+                    </fieldset>
+                    <fieldset id="rSet">
+                        <legend class="label">Resolution</legend>
+                        <div class="opts opts--5">
+                            <label class="opt"><input type="radio" name="r" value="0"
+                                    checked><span>Original</span></label>
+                            <label class="opt"><input type="radio" name="r" value="1080"><span>1080p</span></label>
+                            <label class="opt"><input type="radio" name="r" value="720"><span>720p</span></label>
+                            <label class="opt"><input type="radio" name="r" value="480"><span>480p</span></label>
+                            <label class="opt"><input type="radio" name="r" value="360"><span>360p</span></label>
+                        </div>
+                        <p class="hint">Videos are never enlarged. Smaller sources stay at their original size.</p>
+                    </fieldset>
+                    <fieldset id="fSet">
+                        <legend class="label">Output format</legend>
+                        <div class="opts opts--2">
+                            <label class="opt"><input type="radio" name="f" value="mp4"
+                                    id="fMp4"><span>MP4</span></label>
+                            <label class="opt"><input type="radio" name="f" value="webm"
+                                    id="fWebm"><span>WebM</span></label>
+                        </div>
+                        <p class="hint" id="fHint"></p>
+                    </fieldset>
+                </div>
+                <div id="progressBox" hidden>
+                    <div class="status"><span id="pLabel">Compressing…</span><span id="pPct">0%</span></div>
+                    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0"><i id="barFill"></i></div>
+                </div>
+                <div class="note note--info" id="timeNote"></div>
+                <div class="note note--warn" id="lossNote"></div>
+                <div class="note note--err" id="err" role="alert" hidden></div>
+                <div class="actions">
+                    <button class="btn" type="button" id="run" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-compress" />
+                        </svg>Compress Video</button>
+                    <button class="btn btn--soft" type="button" id="cancel" hidden>Cancel</button>
+                    <button class="btn btn--green" type="button" id="dl" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-down" />
+                        </svg>Download Result</button>
+                    <button class="btn btn--soft" type="button" id="zip" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-zip" />
+                        </svg>Download All (ZIP)</button>
+                </div>
+            </aside>
+            <div class="card list-card" id="listCard" hidden>
+                <div class="list-head">
+                    <h2 id="count">Files</h2><button class="btn btn--soft btn--sm" type="button" id="clear">Clear
+                        all</button>
+                </div>
+                <ul class="files" id="files"></ul>
+            </div>
+        </div>
+        <p class="privacy">Your videos are processed locally and are never uploaded or stored.</p>
+    </div>
+</section>
