@@ -70,6 +70,7 @@ function addPageStyles() {
     'image-resizer': 'image-resizer',
     'privacy-policy': 'privacy-policy',
     'terms-of-use': 'terms-of-use',
+    'video-compressor': 'video-compressor',
   };
 
   return through2.obj(function (file, _, cb) {
