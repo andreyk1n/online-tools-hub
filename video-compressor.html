@@ -85,6 +85,99 @@
         <p class="tool-intro__description">Make MP4, WebM and MOV videos much lighter while keeping them sharp enough to share. Everything is processed in your browser, so your videos never leave your device.</p>
     </div>
 </section>
+
+        <section class="tool" aria-label="Video compressor">
+    <div class="container">
+        <div class="layout">
+            <div class="drop" id="drop">
+                <div class="drop__icon"><svg class="icon" aria-hidden="true">
+                        <use href="#i-upload" />
+                    </svg></div>
+                <h2 class="drop__title" id="dropTitle">Drop your videos here</h2>
+                <p class="drop__hint">MP4, WebM or MOV · up to 1 GB each · up to 10 files</p>
+                <button class="btn" type="button" id="pick">Choose videos</button>
+                <input type="file" id="file" multiple accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
+                    hidden>
+                <div class="note note--err" id="addErr" role="alert" hidden></div>
+            </div>
+            <div class="card prev" id="prev" hidden>
+                <div class="workspace">
+                    <div class="stagewrap"><video id="player" controls playsinline preload="metadata"></video></div>
+                    <div class="toolbar" role="group" aria-label="Preview source">
+                        <button class="tbtn" type="button" id="showOrig" aria-pressed="true">Original</button>
+                        <button class="tbtn" type="button" id="showRes" aria-pressed="false"
+                            disabled>Compressed</button>
+                    </div>
+                    <p class="dims" id="dims" aria-live="polite"></p>
+                </div>
+            </div>
+            <aside class="side" id="side" hidden>
+                <div class="card">
+                    <fieldset id="qSet">
+                        <legend class="label">Quality</legend>
+                        <div class="opts opts--3">
+                            <label class="opt"><input type="radio" name="q" value="high"><span>High</span></label>
+                            <label class="opt"><input type="radio" name="q" value="medium"
+                                    checked><span>Medium</span></label>
+                            <label class="opt"><input type="radio" name="q" value="low"><span>Low</span></label>
+                        </div>
+                        <p class="hint" id="qHint"></p>
+                    </fieldset>
+                    <fieldset id="rSet">
+                        <legend class="label">Resolution</legend>
+                        <div class="opts opts--5">
+                            <label class="opt"><input type="radio" name="r" value="0"
+                                    checked><span>Original</span></label>
+                            <label class="opt"><input type="radio" name="r" value="1080"><span>1080p</span></label>
+                            <label class="opt"><input type="radio" name="r" value="720"><span>720p</span></label>
+                            <label class="opt"><input type="radio" name="r" value="480"><span>480p</span></label>
+                            <label class="opt"><input type="radio" name="r" value="360"><span>360p</span></label>
+                        </div>
+                        <p class="hint">Videos are never enlarged. Smaller sources stay at their original size.</p>
+                    </fieldset>
+                    <fieldset id="fSet">
+                        <legend class="label">Output format</legend>
+                        <div class="opts opts--2">
+                            <label class="opt"><input type="radio" name="f" value="mp4"
+                                    id="fMp4"><span>MP4</span></label>
+                            <label class="opt"><input type="radio" name="f" value="webm"
+                                    id="fWebm"><span>WebM</span></label>
+                        </div>
+                        <p class="hint" id="fHint"></p>
+                    </fieldset>
+                </div>
+                <div id="progressBox" hidden>
+                    <div class="status"><span id="pLabel">Compressing…</span><span id="pPct">0%</span></div>
+                    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0"><i id="barFill"></i></div>
+                </div>
+                <div class="note note--info" id="timeNote"></div>
+                <div class="note note--warn" id="lossNote"></div>
+                <div class="note note--err" id="err" role="alert" hidden></div>
+                <div class="actions">
+                    <button class="btn" type="button" id="run" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-compress" />
+                        </svg>Compress Video</button>
+                    <button class="btn btn--soft" type="button" id="cancel" hidden>Cancel</button>
+                    <button class="btn btn--green" type="button" id="dl" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-down" />
+                        </svg>Download Result</button>
+                    <button class="btn btn--soft" type="button" id="zip" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-zip" />
+                        </svg>Download All (ZIP)</button>
+                </div>
+            </aside>
+            <div class="card list-card" id="listCard" hidden>
+                <div class="list-head">
+                    <h2 id="count">Files</h2><button class="btn btn--soft btn--sm" type="button" id="clear">Clear
+                        all</button>
+                </div>
+                <ul class="files" id="files"></ul>
+            </div>
+        </div>
+        <p class="privacy">Your videos are processed locally and are never uploaded or stored.</p>
+    </div>
+</section>
   </main>
 
   <footer class="site-footer">
@@ -130,5 +223,517 @@
 </body>
 
 </html>
+
+  <script>
+
+(() => {
+
+const $ = (id) => document.getElementById(id);
+
+const MAX_BYTES = 1024 * 1024 * 1024, MAX_FILES = 10, FPS = 30;
+
+const TYPES = { mp4: 'MP4', webm: 'WebM', mov: 'MOV' };
+
+const MIMES = {
+
+mp4: ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4'],
+
+webm: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+
+};
+
+const BPP = { high: 0.09, medium: 0.055, low: 0.03 }, ABR = { high: 128000, medium: 96000, low: 64000 };
+
+const QHINT = {
+
+high: 'Best quality. Files shrink less, but differences are hard to notice.',
+
+medium: 'Balanced. Usually no visible difference on phone and laptop screens.',
+
+low: 'Smallest files. Fine detail and fast motion may look softer or blocky.'
+
+};
+
+const items = []; let active = null, busy = false, uid = 0, current = null, view = 'orig';
+
+$('year').textContent = new Date().getFullYear();
+
+  
+
+const fmtBytes = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+
+const fmtDur = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+
+const show = (el, t) => { el.hidden = !t; if (t) el.textContent = t; };
+
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+const val = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+
+const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+
+  
+
+// ---------- capability checks ----------
+
+const supported = !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+
+const pickMime = (fmt) => supported ? MIMES[fmt].find((m) => MediaRecorder.isTypeSupported(m)) || '' : '';
+
+const okMp4 = !!pickMime('mp4'), okWebm = !!pickMime('webm');
+
+$('fMp4').disabled = !okMp4; $('fWebm').disabled = !okWebm;
+
+(okMp4 ? $('fMp4') : $('fWebm')).checked = true;
+
+$('fHint').textContent = !supported ? '' : !okMp4 ? 'MP4 output is not available in this browser, so WebM is used.' : !okWebm ? 'WebM output is not available in this browser, so MP4 is used.' : 'MP4 works almost everywhere. WebM is great for the web. MOV output is not available.';
+
+if (!supported) show($('addErr'), 'Your browser does not support in-browser video compression. Please use a recent version of Chrome, Edge, Firefox or Safari.');
+
+  
+
+// ---------- intake ----------
+
+const typeOf = (f) => { const e = (f.name.split('.').pop() || '').toLowerCase(); return TYPES[e] ? e : (f.type === 'video/mp4' ? 'mp4' : f.type === 'video/webm' ? 'webm' : f.type === 'video/quicktime' ? 'mov' : ''); };
+
+function addFiles(list) {
+
+const problems = [];
+
+for (const f of list) {
+
+if (items.length >= MAX_FILES) { problems.push(`Only ${MAX_FILES} videos can be added at once.`); break; }
+
+const t = typeOf(f);
+
+if (!t) { problems.push(`“${f.name}” is not supported (use MP4, WebM or MOV).`); continue; }
+
+if (!f.size) { problems.push(`“${f.name}” is empty.`); continue; }
+
+if (f.size > MAX_BYTES) { problems.push(`“${f.name}” is larger than 1 GB.`); continue; }
+
+const it = { id: ++uid, file: f, t, url: URL.createObjectURL(f), dur: 0, w: 0, h: 0, thumb: '', status: 'loading', err: '', result: null, fatal: false };
+
+items.push(it); $('files').appendChild(buildRow(it)); readMeta(it);
+
+}
+
+show($('addErr'), supported ? [...new Set(problems)].join(' ') : $('addErr').textContent);
+
+if (!active && items.length) setActive(items[0]); else refresh();
+
+}
+
+$('pick').addEventListener('click', () => $('file').click());
+
+$('file').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+
+const drop = $('drop');
+
+document.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('is-over'); });
+
+document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); if (!busy && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+
+  
+
+function readMeta(it) {
+
+const v = document.createElement('video'); v.muted = true; v.preload = 'metadata'; v.playsInline = true;
+
+let done = false; const finish = (err) => {
+
+if (done) return; done = true; clearTimeout(timer); v.removeAttribute('src'); v.load();
+
+if (err) { it.status = 'error'; it.fatal = true; it.err = err; } else it.status = 'queued';
+
+if (it.els) updateRow(it); if (it === active) showPlayer(); refresh();
+
+};
+
+const timer = setTimeout(() => finish('This video could not be read. Its format or codec may not be supported by your browser.'), 12000);
+
+v.onerror = () => finish(`This ${TYPES[it.t]} could not be read. It may be damaged or use a codec your browser cannot play.`);
+
+v.onloadedmetadata = () => {
+
+it.w = v.videoWidth; it.h = v.videoHeight;
+
+if (!it.w || !it.h) return finish('This file has no video track.');
+
+const afterDur = () => {
+
+it.dur = v.duration; if (!isFinite(it.dur) || it.dur <= 0) return finish('The duration of this video could not be determined.');
+
+v.onseeked = () => { try { const c = document.createElement('canvas'), k = Math.max(112 / it.w, 112 / it.h); c.width = c.height = 112; c.getContext('2d').drawImage(v, (112 - it.w * k) / 2, (112 - it.h * k) / 2, it.w * k, it.h * k); it.thumb = c.toDataURL('image/jpeg', .7); } catch {} finish(); };
+
+v.currentTime = Math.min(0.5, it.dur / 2);
+
+};
+
+if (v.duration === Infinity) { v.ontimeupdate = () => { if (isFinite(v.duration)) { v.ontimeupdate = null; v.currentTime = 0; afterDur(); } }; v.currentTime = 1e101; } else afterDur();
+
+};
+
+v.src = it.url;
+
+}
+
+  
+
+// ---------- settings ----------
+
+const outDims = (it) => { const mh = +val('r'); if (!it.w) return [0, 0]; if (!mh || it.h <= mh) return [even(it.w), even(it.h)]; const k = mh / it.h; return [even(it.w * k), even(it.h * k)]; };
+
+function syncSettings() {
+
+$('qHint').textContent = QHINT[val('q')];
+
+show($('lossNote'), 'Compression re-encodes your video, so some quality loss is unavoidable' + (val('q') === 'low' ? ' and may be visible on the Low setting' : '') + '. Keep your original files and check the result before sharing.');
+
+items.forEach(updateRow); refresh();
+
+}
+
+document.querySelectorAll('#qSet input,#rSet input,#fSet input').forEach((r) => r.addEventListener('change', () => { invalidate(); syncSettings(); }));
+
+function invalidate() {
+
+if (busy) return;
+
+items.forEach((it) => { if (it.status === 'done' || (it.status === 'error' && !it.fatal)) { clearResult(it); it.status = 'queued'; it.err = ''; } });
+
+if (view === 'res') view = 'orig'; showPlayer();
+
+}
+
+function clearResult(it) { if (it.result) URL.revokeObjectURL(it.result.url); it.result = null; }
+
+  
+
+// ---------- list ----------
+
+function buildRow(it) {
+
+const li = mk('li', 'file'), main = mk('button', 'rowmain'); main.type = 'button';
+
+const th = mk('div', 'thumb'); th.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-video"/></svg>';
+
+const info = mk('div', 'finfo'), name = mk('p', 'fname', it.file.name); name.title = it.file.name;
+
+const meta = mk('p', 'fmeta'), bar = mk('div', 'bar'), fill = mk('i'); bar.append(fill); bar.hidden = true;
+
+info.append(name, meta, bar); main.append(th, info); main.addEventListener('click', () => { if (!busy) setActive(it); });
+
+const act = mk('div', 'fact'), dl = mk('button', 'btn btn--soft btn--sm', 'Download'); dl.type = 'button'; dl.hidden = true; dl.addEventListener('click', () => saveItem(it));
+
+const rm = mk('button', 'iconbtn'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + it.file.name);
+
+rm.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>'; rm.addEventListener('click', () => removeItem(it));
+
+act.append(dl, rm); li.append(main, act); it.els = { li, main, th, meta, bar, fill, dl, rm }; updateRow(it); return li;
+
+}
+
+function updateRow(it) {
+
+const { li, main, th, meta, bar, dl, rm } = it.els;
+
+if (it.thumb && !th.querySelector('img')) { th.textContent = ''; const im = mk('img'); im.alt = ''; im.src = it.thumb; th.append(im); }
+
+li.classList.toggle('is-active', it === active); li.classList.toggle('is-done', it.status === 'done'); li.classList.toggle('is-error', it.status === 'error');
+
+main.disabled = busy; rm.disabled = busy; meta.className = 'fmeta'; meta.textContent = '';
+
+const res = it.w ? `${it.w}×${it.h}` : '', base = `${TYPES[it.t]} · ${res ? res + ' · ' : ''}${it.dur ? fmtDur(it.dur) + ' · ' : ''}${fmtBytes(it.file.size)}`;
+
+if (it.status === 'loading') meta.textContent = 'Reading video…';
+
+else if (it.status === 'error') { meta.classList.add('is-err'); meta.textContent = it.err; }
+
+else if (it.status === 'working') meta.textContent = 'Compressing…';
+
+else if (it.status === 'done') {
+
+const d = (1 - it.result.blob.size / it.file.size) * 100;
+
+if (d > 0) { meta.classList.add('is-ok'); meta.append(`${fmtBytes(it.file.size)} → `, mk('b', '', fmtBytes(it.result.blob.size)), ` · ${d.toFixed(0)}% saved`); }
+
+else { meta.classList.add('is-warn'); meta.textContent = `${fmtBytes(it.file.size)} → ${fmtBytes(it.result.blob.size)} · not smaller, keep the original`; }
+
+} else { const [ow, oh] = outDims(it); meta.textContent = `${base} → ${ow}×${oh}`; }
+
+bar.hidden = it.status !== 'working'; dl.hidden = it.status !== 'done';
+
+}
+
+function removeItem(it) {
+
+if (busy) return; const i = items.indexOf(it); if (i < 0) return;
+
+items.splice(i, 1); URL.revokeObjectURL(it.url); clearResult(it);
+
+const li = it.els.li; li.classList.add('is-leaving'); setTimeout(() => li.remove(), 200);
+
+if (active === it) { active = null; if (items.length) setActive(items[Math.min(i, items.length - 1)]); else { showPlayer(); refresh(); } } else refresh();
+
+}
+
+$('clear').addEventListener('click', () => {
+
+if (busy) return; items.splice(0).forEach((it) => { URL.revokeObjectURL(it.url); clearResult(it); });
+
+$('files').textContent = ''; active = null; show($('err'), ''); $('progressBox').hidden = true; showPlayer(); refresh();
+
+});
+
+  
+
+// ---------- preview ----------
+
+const player = $('player');
+
+function setActive(it) { active = it; view = 'orig'; items.forEach(updateRow); showPlayer(); refresh(); }
+
+function showPlayer() {
+
+const it = active; player.pause();
+
+if (!it || it.status === 'error' || it.status === 'loading') { player.removeAttribute('src'); player.load(); }
+
+else { const src = view === 'res' && it.result ? it.result.url : it.url; if (player.getAttribute('src') !== src) { player.src = src; } }
+
+$('showOrig').setAttribute('aria-pressed', view === 'orig'); $('showRes').setAttribute('aria-pressed', view === 'res'); $('showRes').disabled = !(it && it.result);
+
+const d = $('dims'); d.textContent = ''; if (!it || !it.w) return;
+
+const add = (k, v) => { const s = mk('span', '', k + ' '); s.append(mk('b', '', v)); d.append(s); };
+
+add('Resolution', `${it.w} × ${it.h}`); add('Duration', fmtDur(it.dur)); add('Size', fmtBytes(it.file.size));
+
+if (it.result) { const p = (1 - it.result.blob.size / it.file.size) * 100; add('Compressed', `${fmtBytes(it.result.blob.size)} (${p >= 0 ? p.toFixed(0) + '% saved' : Math.abs(p).toFixed(0) + '% larger'})`); }
+
+}
+
+$('showOrig').addEventListener('click', () => { view = 'orig'; showPlayer(); });
+
+$('showRes').addEventListener('click', () => { view = 'res'; showPlayer(); });
+
+  
+
+function refresh() {
+
+const n = items.length, done = items.filter((i) => i.status === 'done').length, todo = items.filter((i) => i.status === 'queued');
+
+drop.classList.toggle('is-compact', n > 0); $('dropTitle').textContent = n ? 'Add more videos' : 'Drop your videos here';
+
+$('prev').hidden = $('side').hidden = $('listCard').hidden = !n; $('count').textContent = `${n} video${n === 1 ? '' : 's'}`;
+
+const secs = todo.reduce((s, i) => s + i.dur, 0);
+
+$('timeNote').textContent = 'Videos are re-encoded in real time, so ' + (secs ? `about ${fmtDur(secs)} of processing is needed for the queue. ` : 'processing takes about as long as the video itself. ') + 'Keep this tab open and visible while it runs.';
+
+$('run').disabled = busy || !todo.length || !supported || (!okMp4 && !okWebm); $('dl').disabled = busy || !(active && active.status === 'done'); $('zip').disabled = busy || done < 1;
+
+$('zip').lastChild.textContent = done === 1 ? 'Download ZIP' : 'Download All (ZIP)'; $('cancel').hidden = !busy;
+
+['pick', 'clear'].forEach((id) => $(id).disabled = busy); document.querySelectorAll('#qSet input,#rSet input').forEach((r) => r.disabled = busy);
+
+$('fMp4').disabled = busy || !okMp4; $('fWebm').disabled = busy || !okWebm;
+
+items.forEach((i) => { i.els.rm.disabled = busy; i.els.main.disabled = busy; });
+
+}
+
+  
+
+// ---------- compression (MediaRecorder: decode → canvas → re-encode) ----------
+
+function compress(it, setP) {
+
+return new Promise((resolve, reject) => {
+
+const fmt = val('f'), q = val('q'), mime = pickMime(fmt);
+
+const v = document.createElement('video'); v.src = it.url; v.playsInline = true; v.preload = 'auto';
+
+let finished = false, rec = null, ac = null, stopped = false;
+
+const cleanup = () => { try { v.pause(); } catch {} v.onended = v.onerror = null; v.removeAttribute('src'); v.load(); if (ac) ac.close().catch(() => {}); };
+
+const fail = (msg) => { if (finished) return; finished = true; try { if (rec && rec.state !== 'inactive') { rec.onstop = null; rec.stop(); } } catch {} cleanup(); reject(new Error(msg)); };
+
+current = { abort: () => fail('cancelled') };
+
+v.onerror = () => fail(`This ${TYPES[it.t]} could not be decoded while compressing.`);
+
+v.onloadedmetadata = async () => {
+
+try {
+
+const [ow, oh] = outDims(it), canvas = document.createElement('canvas'); canvas.width = ow; canvas.height = oh;
+
+const g = canvas.getContext('2d'), stream = canvas.captureStream(FPS);
+
+try { ac = new AudioContext(); const dest = ac.createMediaStreamDestination(); ac.createMediaElementSource(v).connect(dest); await ac.resume(); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); } catch { ac = null; }
+
+const srcRate = it.file.size * 8 / it.dur, rate = Math.max(150000, Math.min(ow * oh * FPS * BPP[q], srcRate * 0.85));
+
+rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(rate), audioBitsPerSecond: ABR[q] });
+
+const chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+
+rec.onerror = () => fail('The browser could not encode this video.');
+
+rec.onstop = () => {
+
+if (finished) return; finished = true; cleanup();
+
+const blob = new Blob(chunks, { type: mime.split(';')[0] });
+
+if (!blob.size) reject(new Error('The compressed video came out empty. Try another format or quality.')); else resolve({ blob, url: URL.createObjectURL(blob), w: ow, h: oh });
+
+};
+
+const draw = () => { g.drawImage(v, 0, 0, ow, oh); setP(Math.min(99, v.currentTime / it.dur * 100)); };
+
+const loop = () => { if (finished || stopped) return; draw(); v.requestVideoFrameCallback ? v.requestVideoFrameCallback(loop) : requestAnimationFrame(loop); };
+
+v.onended = () => { if (finished) return; draw(); setTimeout(() => { stopped = true; if (rec.state !== 'inactive') rec.stop(); }, 350); };
+
+g.drawImage(v, 0, 0, ow, oh); rec.start(1000);
+
+await v.play(); loop();
+
+} catch (e) { fail(e && e.name === 'NotAllowedError' ? 'The browser blocked video playback. Click Compress Video again.' : 'Compression could not start in this browser. Try another format or browser.'); }
+
+};
+
+});
+
+}
+
+  
+
+document.addEventListener('visibilitychange', () => { if (busy && document.hidden) show($('err'), 'The tab is in the background. Switch back to keep compression running smoothly.'); else if (busy) show($('err'), ''); });
+
+$('cancel').addEventListener('click', () => { if (current) current.abort(); cancelled = true; });
+
+let cancelled = false;
+
+$('run').addEventListener('click', async () => {
+
+const todo = items.filter((i) => i.status === 'queued'); if (!todo.length || busy) return;
+
+busy = true; cancelled = false; show($('err'), ''); refresh(); let ok = 0, bad = 0;
+
+for (let n = 0; n < todo.length && !cancelled; n++) {
+
+const it = todo[n], overall = (p) => { const v = ((n + p / 100) / todo.length) * 100; $('barFill').style.width = v + '%'; $('pPct').textContent = Math.round(v) + '%'; $('bar').setAttribute('aria-valuenow', Math.round(v)); };
+
+$('progressBox').hidden = false; $('pLabel').textContent = `Compressing ${n + 1} of ${todo.length}…`; overall(0); it.status = 'working'; updateRow(it);
+
+try { it.result = await compress(it, (p) => { it.els.fill.style.width = p + '%'; overall(p); }); it.status = 'done'; ok++; if (it === active) { view = 'res'; showPlayer(); } }
+
+catch (e) { if (e.message === 'cancelled') it.status = 'queued'; else { it.status = 'error'; it.err = e.message; it.fatal = true; bad++; } }
+
+updateRow(it); if (it === active) showPlayer();
+
+}
+
+current = null; busy = false;
+
+$('pLabel').textContent = cancelled ? 'Cancelled' : bad ? `Finished: ${ok} done, ${bad} failed` : `All ${ok} compressed`;
+
+if (!cancelled) { $('barFill').style.width = '100%'; $('pPct').textContent = '100%'; }
+
+if (bad) show($('err'), `${bad} video${bad > 1 ? 's' : ''} could not be compressed. See the messages in the list.`);
+
+refresh();
+
+});
+
+  
+
+// ---------- saving ----------
+
+const outName = (it, taken) => {
+
+const base = (it.file.name.replace(/\.[^.]+$/, '') || 'video') + '-compressed', ext = it.result.blob.type.includes('mp4') ? 'mp4' : 'webm'; let nm = `${base}.${ext}`, k = 1;
+
+while (taken && taken.has(nm.toLowerCase())) nm = `${base}-${k++}.${ext}`; taken && taken.add(nm.toLowerCase()); return nm;
+
+};
+
+async function save(filename, blob) {
+
+try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename, data: blob }); return; } }
+
+catch (e) { if (e && e.code === 'declined') return; show($('err'), 'The file could not be saved. Please try again.'); return; }
+
+const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+
+}
+
+const saveItem = (it) => { show($('err'), ''); return save(outName(it), it.result.blob); };
+
+$('dl').addEventListener('click', () => { if (active && active.result) saveItem(active); });
+
+  
+
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+
+const crc32 = (u) => { let c = ~0; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+
+async function makeZip(files) { // stored ZIP, videos are already compressed
+
+const enc = new TextEncoder(), parts = [], central = []; let offset = 0, cd = 0;
+
+const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+
+for (const f of files) {
+
+const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data), lh = new DataView(new ArrayBuffer(30));
+
+if (data.length > 0xffffffff - 1e6) throw new Error('too large');
+
+lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true);
+
+lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); parts.push(lh.buffer, name, data);
+
+const ch = new DataView(new ArrayBuffer(46));
+
+ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(12, time, true); ch.setUint16(14, date, true);
+
+ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+
+central.push(ch.buffer, name); offset += 30 + name.length + data.length; cd += 46 + name.length;
+
+}
+
+const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cd, true); end.setUint32(16, offset, true);
+
+return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+
+}
+
+$('zip').addEventListener('click', async () => {
+
+const done = items.filter((i) => i.status === 'done'); if (!done.length) return; show($('err'), ''); const taken = new Set();
+
+try { await save('compressed-videos.zip', await makeZip(done.map((it) => ({ name: outName(it, taken), blob: it.result.blob })))); }
+
+catch { show($('err'), 'The ZIP archive could not be created (the files may be too large). Download the videos one by one.'); }
+
+});
+
+  
+
+syncSettings();
+
+})();
+
+</script>
 
 </div>
