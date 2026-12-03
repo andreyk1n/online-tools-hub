@@ -21,6 +21,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/main.min.css">
+  <link rel="stylesheet" href="css/pages/video-to-gif.min.css">
 </head>
 
 <div class="wrapper">
@@ -83,6 +84,115 @@
         <p class="tool-intro__description">Pick a moment from an MP4, WebM or MOV video and turn it into a looping animated GIF. Trim, resize and download, all inside your browser.</p>
     </div>
 </section>
+
+        <section class="tool" aria-label="Video to GIF converter">
+    <div class="container">
+        <div class="layout">
+            <div class="drop" id="drop">
+                <div class="drop__icon"><svg class="icon" aria-hidden="true">
+                        <use href="#i-upload" />
+                    </svg></div>
+                <h2 class="drop__title">Drop your video here</h2>
+                <p class="drop__hint">MP4, WebM or MOV · up to 500 MB</p>
+                <button class="btn" type="button" id="pick">Choose video</button>
+                <input type="file" id="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden>
+                <div class="note note--err" id="addErr" role="alert" hidden></div>
+            </div>
+            <div class="card prev" id="prev" hidden>
+                <div class="workspace">
+                    <div class="stagewrap"><video id="player" controls playsinline preload="metadata"></video></div>
+                    <div class="trim">
+                        <span class="label" style="margin:0">Trim clip</span>
+                        <div class="trimbar" aria-hidden="true"><i id="trimFill"></i></div>
+                        <div class="trow"><label for="tStart">Start</label><input type="range" id="tStart" min="0"
+                                max="1" step="0.1" value="0"><output id="oStart">0:00.0</output></div>
+                        <div class="trow"><label for="tEnd">End</label><input type="range" id="tEnd" min="0" max="1"
+                                step="0.1" value="1"><output id="oEnd">0:00.0</output></div>
+                        <div class="toolbar">
+                            <button class="tbtn" type="button" id="setStart">Start = current time</button>
+                            <button class="tbtn" type="button" id="setEnd">End = current time</button>
+                        </div>
+                    </div>
+                    <p class="dims" id="dims" aria-live="polite"></p>
+                </div>
+            </div>
+            <aside class="side" id="side" hidden>
+                <div class="card">
+                    <fieldset id="sizeSet">
+                        <legend class="label">Size in pixels</legend>
+                        <div class="sizes">
+                            <div class="field"><label for="w">Width</label><input id="w" inputmode="numeric"
+                                    autocomplete="off"></div>
+                            <button class="link" type="button" id="lock" aria-pressed="true"
+                                aria-label="Keep proportions" title="Keep proportions"><svg class="icon"
+                                    aria-hidden="true">
+                                    <use href="#i-link" />
+                                </svg></button>
+                            <div class="field"><label for="h">Height</label><input id="h" inputmode="numeric"
+                                    autocomplete="off"></div>
+                        </div>
+                        <p class="hint">From 16 to 1000 px. Smaller GIFs are much lighter.</p>
+                    </fieldset>
+                    <fieldset id="fpsSet">
+                        <legend class="label">Frames per second</legend>
+                        <div class="opts">
+                            <label class="opt"><input type="radio" name="fps" value="5"><span>5</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="10"><span>10</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="15" checked><span>15</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="20"><span>20</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="25"><span>25</span></label>
+                        </div>
+                    </fieldset>
+                    <fieldset id="qSet">
+                        <legend class="label">Quality</legend>
+                        <div class="opts opts--3">
+                            <label class="opt"><input type="radio" name="q" value="high"><span>High</span></label>
+                            <label class="opt"><input type="radio" name="q" value="medium"
+                                    checked><span>Medium</span></label>
+                            <label class="opt"><input type="radio" name="q" value="low"><span>Low</span></label>
+                        </div>
+                        <p class="hint" id="qHint"></p>
+                    </fieldset>
+                    <div class="estimate sep" aria-live="polite">
+                        <div class="stat"><small>Frames</small><b id="eFrames">–</b></div>
+                        <div class="stat"><small>Est. size</small><b id="eSize">–</b></div>
+                        <div class="stat"><small>Est. time</small><b id="eTime">–</b></div>
+                    </div>
+                </div>
+                <div id="progressBox" hidden>
+                    <div class="status"><span id="pLabel">Converting…</span><span id="pPct">0%</span></div>
+                    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0"><i id="barFill"></i></div>
+                </div>
+                <div class="note note--warn" id="warn" hidden></div>
+                <div class="note note--err" id="err" role="alert" hidden></div>
+                <div class="actions">
+                    <button class="btn" type="button" id="run" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-play" />
+                        </svg>Convert to GIF</button>
+                    <button class="btn btn--soft" type="button" id="cancel" hidden>Cancel</button>
+                    <button class="btn btn--green" type="button" id="dl" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-down" />
+                        </svg>Download GIF</button>
+                    <div class="row">
+                        <button class="btn btn--soft" type="button" id="reset"><svg class="icon" aria-hidden="true">
+                                <use href="#i-reset" />
+                            </svg>Reset</button>
+                        <button class="btn btn--soft" type="button" id="another"><svg class="icon" aria-hidden="true">
+                                <use href="#i-upload" />
+                            </svg>Other video</button>
+                    </div>
+                </div>
+            </aside>
+            <div class="card res" id="res" hidden>
+                <h2>Your GIF</h2>
+                <div class="gifwrap"><img id="gifImg" alt="Preview of the generated animated GIF"></div>
+                <p class="dims" id="gifDims"></p>
+            </div>
+        </div>
+        <p class="privacy">Your video is processed locally and is never uploaded or stored.</p>
+    </div>
+</section>
     </main>
 
     <footer class="site-footer">
@@ -128,5 +238,505 @@
 </body>
 
 </html>
+
+    <script>
+
+        (() => {
+
+            const $ = (id) => document.getElementById(id);
+
+            const MAX_BYTES = 500 * 1024 * 1024, MAX_CLIP = 60, MIN_CLIP = 0.2, MAX_PIXELS = 100e6, MIN_SIDE = 16, MAX_SIDE = 1000;
+
+            const EXTS = ['mp4', 'webm', 'mov'];
+
+            const QUAL = { high: { bits: 8, dither: 0.6, hint: 'Up to 255 colors with smooth gradients. Larger files.' }, medium: { bits: 7, dither: 0.45, hint: 'Up to 127 colors. A good balance for most clips.' }, low: { bits: 6, dither: 0, hint: 'Up to 63 colors, flat shading. Smallest files, visible color banding.' } };
+
+            const BYTES_PER_PX = { high: 0.14, medium: 0.1, low: 0.065 };
+
+            const S = { w: '', h: '', lock: true };
+
+            let file = null, url = '', dur = 0, vw = 0, vh = 0, start = 0, end = 0, busy = false, cancelled = false, result = null;
+
+            $('year').textContent = new Date().getFullYear();
+
+
+
+            const fmtBytes = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+
+            const fmtT = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
+
+            const fmtSecs = (s) => s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+
+            const show = (el, t) => { el.hidden = !t; if (t) el.textContent = t; };
+
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+            const val = (n) => document.querySelector(`input[name=${n}]:checked`).value;
+
+            const player = $('player');
+
+
+
+            // ---------- intake ----------
+
+            const extOf = (f) => (f.name.split('.').pop() || '').toLowerCase();
+
+            function loadFile(f) {
+
+                show($('addErr'), ''); if (!f) return;
+
+                const ok = EXTS.includes(extOf(f)) || ['video/mp4', 'video/webm', 'video/quicktime'].includes(f.type);
+
+                if (!ok) return show($('addErr'), 'This file type is not supported. Please choose an MP4, WebM or MOV video.');
+
+                if (!f.size) return show($('addErr'), 'This file is empty. Please choose another video.');
+
+                if (f.size > MAX_BYTES) return show($('addErr'), 'This video is larger than 500 MB. Please choose a smaller file or trim it first.');
+
+                const u = URL.createObjectURL(f), probe = document.createElement('video'); probe.preload = 'metadata'; probe.muted = true;
+
+                const bad = (m) => { URL.revokeObjectURL(u); show($('addErr'), m); };
+
+                const timer = setTimeout(() => bad('This video could not be read. Its format or codec may not be supported by your browser.'), 12000);
+
+                probe.onerror = () => { clearTimeout(timer); bad('This video could not be read. It may be damaged or use a codec your browser cannot play (common with some MOV files).'); };
+
+                probe.onloadedmetadata = () => {
+
+                    const go = () => {
+                        clearTimeout(timer);
+
+                        if (!probe.videoWidth || !probe.videoHeight) return bad('This file has no video track.');
+
+                        if (!isFinite(probe.duration) || probe.duration < 0.3) return bad('This video is too short or its duration is unknown.');
+
+                        accept(f, u, probe.duration, probe.videoWidth, probe.videoHeight);
+                    };
+
+                    if (probe.duration === Infinity) { probe.ontimeupdate = () => { if (isFinite(probe.duration)) { probe.ontimeupdate = null; go(); } }; probe.currentTime = 1e101; } else go();
+
+                };
+
+                probe.src = u;
+
+            }
+
+            function accept(f, u, d, w, h) {
+
+                if (url) URL.revokeObjectURL(url); clearResult();
+
+                file = f; url = u; dur = Math.floor(d * 10) / 10; vw = w; vh = h; player.src = url;
+
+                ['tStart', 'tEnd'].forEach((id) => { $(id).max = dur; });
+
+                resetSettings(); $('drop').hidden = true; $('prev').hidden = $('side').hidden = false; show($('err'), '');
+
+            }
+
+            $('pick').addEventListener('click', () => $('file').click());
+
+            $('another').addEventListener('click', () => { if (!busy) { $('drop').hidden = false; $('drop').scrollIntoView({ block: 'center' }); } });
+
+            $('file').addEventListener('change', (e) => { loadFile(e.target.files[0]); e.target.value = ''; });
+
+            const drop = $('drop');
+
+            document.addEventListener('dragover', (e) => { e.preventDefault(); if (!drop.hidden) drop.classList.add('is-over'); });
+
+            document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('is-over'); });
+
+            document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); if (!busy && e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]); });
+
+
+
+            // ---------- trimming ----------
+
+            function setTrim(s, e, seekTo) {
+
+                s = Math.max(0, Math.min(s, dur)); e = Math.max(0, Math.min(e, dur));
+
+                if (e - s < MIN_CLIP) { if (seekTo === 'start') s = Math.max(0, e - MIN_CLIP); else e = Math.min(dur, s + MIN_CLIP); }
+
+                if (e - s > MAX_CLIP) { if (seekTo === 'start') e = s + MAX_CLIP; else s = e - MAX_CLIP; }
+
+                start = +s.toFixed(1); end = +e.toFixed(1);
+
+                $('tStart').value = start; $('tEnd').value = end; $('oStart').textContent = fmtT(start); $('oEnd').textContent = fmtT(end);
+
+                $('trimFill').style.left = (start / dur * 100) + '%'; $('trimFill').style.width = ((end - start) / dur * 100) + '%';
+
+                if (seekTo) player.currentTime = seekTo === 'start' ? start : Math.max(start, end - 0.1);
+
+                updateInfo();
+
+            }
+
+            $('tStart').addEventListener('input', (e) => setTrim(+e.target.value, end, 'start'));
+
+            $('tEnd').addEventListener('input', (e) => setTrim(start, +e.target.value, 'end'));
+
+            $('setStart').addEventListener('click', () => setTrim(player.currentTime, Math.max(end, player.currentTime + MIN_CLIP), 'start'));
+
+            $('setEnd').addEventListener('click', () => setTrim(Math.min(start, player.currentTime - MIN_CLIP), player.currentTime, 'end'));
+
+            player.addEventListener('play', () => { if (player.currentTime < start || player.currentTime >= end) player.currentTime = start; });
+
+            player.addEventListener('timeupdate', () => { if (!player.paused && player.currentTime >= end) player.currentTime = start; });
+
+
+
+            // ---------- settings ----------
+
+            function resetSettings() {
+
+                const w = Math.min(vw, 480); S.w = w; S.h = Math.max(1, Math.round(w * vh / vw)); S.lock = true;
+
+                document.querySelector('input[name=fps][value="15"]').checked = true; document.querySelector('input[name=q][value=medium]').checked = true;
+
+                setTrim(0, Math.min(dur, 5)); player.currentTime = 0; syncFields(); $('qHint').textContent = QUAL.medium.hint;
+
+            }
+
+            function syncFields() { $('w').value = S.w; $('h').value = S.h; $('lock').setAttribute('aria-pressed', S.lock); validate(); updateInfo(); }
+
+            function validate() {
+
+                let ok = true; for (const id of ['w', 'h']) { const v = $(id).value.trim(), n = +v, bad = !/^\d+$/.test(v) || n < MIN_SIDE || n > MAX_SIDE; $(id).setAttribute('aria-invalid', bad); if (bad) ok = false; }
+
+                return ok;
+
+            }
+
+            function onField(which, v) {
+
+                S[which] = v;
+
+                if (S.lock && /^\d+$/.test(v) && +v > 0) { if (which === 'w') { S.h = Math.max(1, Math.round(+v * vh / vw)); $('h').value = S.h; } else { S.w = Math.max(1, Math.round(+v * vw / vh)); $('w').value = S.w; } }
+
+                validate(); updateInfo();
+
+            }
+
+            $('w').addEventListener('input', (e) => onField('w', e.target.value.trim()));
+
+            $('h').addEventListener('input', (e) => onField('h', e.target.value.trim()));
+
+            $('lock').addEventListener('click', () => { S.lock = !S.lock; if (S.lock) onField('w', String(S.w)); $('lock').setAttribute('aria-pressed', S.lock); });
+
+            document.querySelectorAll('#fpsSet input,#qSet input').forEach((r) => r.addEventListener('change', () => { $('qHint').textContent = QUAL[val('q')].hint; updateInfo(); }));
+
+            $('reset').addEventListener('click', () => { if (!busy && file) { resetSettings(); show($('err'), ''); } });
+
+
+
+            function plan() {
+
+                const fps = +val('fps'), w = +S.w, h = +S.h, frames = Math.max(1, Math.floor((end - start) * fps));
+
+                const size = w * h * frames * BYTES_PER_PX[val('q')], secs = frames * 0.12 + w * h * frames / 6e6;
+
+                return { fps, w, h, frames, size, secs, pixels: w * h * frames };
+
+            }
+
+            function updateInfo() {
+
+                if (!file) return;
+
+                const p = plan(), okSize = validate(), msgs = [];
+
+                $('eFrames').textContent = okSize ? p.frames : '–'; $('eSize').textContent = okSize ? '≈ ' + fmtBytes(Math.round(p.size)) : '–'; $('eTime').textContent = okSize ? '≈ ' + fmtSecs(p.secs) : '–';
+
+                let blocked = !okSize;
+
+                if (!okSize) msgs.push(`Enter width and height between ${MIN_SIDE} and ${MAX_SIDE} px.`);
+
+                else if (p.pixels > MAX_PIXELS) { blocked = true; msgs.push('This setup is too heavy for the browser. Shorten the clip, lower the FPS or reduce the size.'); }
+
+                else {
+
+                    if (p.size > 10 * 1048576) msgs.push(`The GIF may be very large (about ${fmtBytes(Math.round(p.size))}). Consider a shorter clip, a lower FPS or a smaller width.`);
+
+                    if (p.secs > 45) msgs.push(`Conversion may take about ${fmtSecs(p.secs)}. Keep this tab open while it runs.`);
+
+                    if (end - start > 15) msgs.push('Clips longer than 15 seconds make heavy GIFs. A short MP4 or WebM video is usually a better choice.');
+
+                }
+
+                show($('warn'), msgs.join(' ')); $('run').disabled = busy || blocked;
+
+                const d = $('dims'); d.textContent = ''; const add = (k, v) => { const s = mk('span', '', k + ' '); s.append(mk('b', '', v)); d.append(s); };
+
+                add('Source', `${vw} × ${vh}`); add('Length', fmtT(dur)); add('Selected', `${(end - start).toFixed(1)} s`);
+
+            }
+
+
+
+            // ---------- GIF encoder ----------
+
+            class Buf {
+                constructor() { this.a = new Uint8Array(1 << 20); this.n = 0; }
+
+                grow(k) { if (this.n + k > this.a.length) { const b = new Uint8Array(Math.max(this.a.length * 2, this.n + k)); b.set(this.a); this.a = b; } }
+
+                byte(v) { this.grow(1); this.a[this.n++] = v; } u16(v) { this.byte(v & 255); this.byte(v >> 8 & 255); }
+
+                bytes(arr, len) { len = len == null ? arr.length : len; this.grow(len); this.a.set(arr.subarray(0, len), this.n); this.n += len; }
+            }
+
+
+
+            function lzw(pix, minCode, buf) {
+
+                buf.byte(minCode);
+
+                const clear = 1 << minCode, eoi = clear + 1; let free = eoi + 1, nb = minCode + 1, maxcode = (1 << nb) - 1, clearFlag = false, cur = 0, curBits = 0;
+
+                const blk = new Uint8Array(255); let bl = 0;
+
+                const push = (b) => { blk[bl++] = b; if (bl === 255) { buf.byte(255); buf.bytes(blk, 255); bl = 0; } };
+
+                const hk = new Int32Array(8192).fill(-1), hv = new Uint16Array(8192);
+
+                const emit = (code) => {
+
+                    cur |= code << curBits; curBits += nb; while (curBits >= 8) { push(cur & 255); cur >>>= 8; curBits -= 8; }
+
+                    if (free > maxcode || clearFlag) { if (clearFlag) { nb = minCode + 1; maxcode = (1 << nb) - 1; clearFlag = false; } else { nb++; maxcode = nb === 12 ? 4096 : (1 << nb) - 1; } }
+
+                };
+
+                emit(clear); let ent = pix[0];
+
+                for (let i = 1; i < pix.length; i++) {
+
+                    const c = pix[i], key = (c << 12) + ent; let h = (key * 2654435761 >>> 0) & 8191, found = false;
+
+                    while (hk[h] !== -1) { if (hk[h] === key) { ent = hv[h]; found = true; break; } h = (h + 1) & 8191; }
+
+                    if (found) continue;
+
+                    emit(ent); ent = c;
+
+                    if (free < 4096) { hk[h] = key; hv[h] = free++; } else { hk.fill(-1); free = clear + 2; clearFlag = true; emit(clear); }
+
+                }
+
+                emit(ent); emit(eoi); if (curBits > 0) push(cur & 255); if (bl) { buf.byte(bl); buf.bytes(blk, bl); } buf.byte(0);
+
+            }
+
+
+
+            function buildPalette(hist, K) { // median cut on 15-bit colors
+
+                const cols = []; let total = 0;
+
+                for (let i = 0; i < 32768; i++) if (hist[i]) { cols.push({ r: i >> 10, g: i >> 5 & 31, b: i & 31, n: hist[i] }); total += hist[i]; }
+
+                const pal = new Uint8Array(K * 3); if (!cols.length) return pal;
+
+                const boxes = [{ c: cols, pop: total }];
+
+                while (boxes.length < K) {
+
+                    let bi = -1, best = -1; boxes.forEach((b, i) => { if (b.c.length > 1 && b.pop > best) { best = b.pop; bi = i; } }); if (bi < 0) break;
+
+                    const b = boxes[bi]; let r0 = 31, r1 = 0, g0 = 31, g1 = 0, b0 = 31, b1 = 0;
+
+                    for (const c of b.c) { r0 = Math.min(r0, c.r); r1 = Math.max(r1, c.r); g0 = Math.min(g0, c.g); g1 = Math.max(g1, c.g); b0 = Math.min(b0, c.b); b1 = Math.max(b1, c.b); }
+
+                    const rr = r1 - r0, gg = g1 - g0, bb = b1 - b0, ax = rr >= gg && rr >= bb ? 'r' : gg >= bb ? 'g' : 'b';
+
+                    b.c.sort((x, y) => x[ax] - y[ax]); let acc = 0, split = 1; const half = b.pop / 2;
+
+                    for (let i = 0; i < b.c.length - 1; i++) { acc += b.c[i].n; split = i + 1; if (acc >= half) break; }
+
+                    const c1 = b.c.slice(0, split), c2 = b.c.slice(split), p1 = c1.reduce((s, c) => s + c.n, 0);
+
+                    boxes.splice(bi, 1, { c: c1, pop: p1 }, { c: c2, pop: b.pop - p1 });
+
+                }
+
+                boxes.forEach((b, i) => { let r = 0, g = 0, bl = 0; for (const c of b.c) { r += c.r * c.n; g += c.g * c.n; bl += c.b * c.n; } const p = b.pop || 1; pal[i * 3] = Math.min(255, r / p * 8 + 4); pal[i * 3 + 1] = Math.min(255, g / p * 8 + 4); pal[i * 3 + 2] = Math.min(255, bl / p * 8 + 4); });
+
+                for (let i = boxes.length; i < K; i++) pal.copyWithin(i * 3, (boxes.length - 1) * 3, boxes.length * 3);
+
+                return pal;
+
+            }
+
+
+
+            const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+            const tick = () => new Promise((r) => setTimeout(r, 0));
+
+            const check = () => { if (cancelled) throw new Error('cancelled'); };
+
+            function seek(v, t) {
+
+                return new Promise((res, rej) => {
+
+                    const to = setTimeout(() => { v.onseeked = null; rej(new Error('The video stopped responding while reading frames. Try a shorter clip or a different video.')); }, 8000);
+
+                    v.onseeked = () => { clearTimeout(to); v.onseeked = null; res(); }; v.currentTime = t;
+
+                });
+
+            }
+
+            async function makeGif(setP) {
+
+                const p = plan(), q = QUAL[val('q')], T = 1 << q.bits, K = T - 1, TRANS = T - 1, { w, h, fps, frames: N } = p;
+
+                const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+
+                await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('The video could not be decoded for conversion.')); });
+
+                const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+
+                const g = canvas.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+
+                const frames = [], hist = new Uint32Array(32768);
+
+                for (let i = 0; i < N; i++) {
+
+                    check(); await seek(v, Math.min(start + i / fps, Math.max(0, dur - 0.05))); g.drawImage(v, 0, 0, w, h);
+
+                    const d = g.getImageData(0, 0, w, h).data; frames.push(d);
+
+                    for (let k = 0; k < d.length; k += 8) hist[(d[k] >> 3) << 10 | (d[k + 1] >> 3) << 5 | d[k + 2] >> 3]++;
+
+                    setP(60 * (i + 1) / N, `Reading frame ${i + 1} of ${N}…`);
+
+                }
+
+                v.removeAttribute('src'); v.load(); check(); setP(61, 'Building color palette…'); await tick();
+
+                const pal = buildPalette(hist, K), cache = new Int16Array(32768).fill(-1);
+
+                const nearest = (r, g2, b) => { const key = (r >> 3) << 10 | (g2 >> 3) << 5 | b >> 3; let c = cache[key]; if (c >= 0) return c; const rr = (key >> 10) * 8 + 4, gg = (key >> 5 & 31) * 8 + 4, bb = (key & 31) * 8 + 4; let bd = 1e9; c = 0; for (let i = 0; i < K; i++) { const dr = pal[i * 3] - rr, dg = pal[i * 3 + 1] - gg, db = pal[i * 3 + 2] - bb, dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; c = i; } } cache[key] = c; return c; };
+
+                const buf = new Buf(), bits = q.bits; for (const ch of 'GIF89a') buf.byte(ch.charCodeAt(0));
+
+                buf.u16(w); buf.u16(h); buf.byte(0x80 | (bits - 1) << 4 | (bits - 1)); buf.byte(0); buf.byte(0);
+
+                const full = new Uint8Array(T * 3); full.set(pal); buf.bytes(full);
+
+                buf.byte(0x21); buf.byte(0xff); buf.byte(11); for (const ch of 'NETSCAPE2.0') buf.byte(ch.charCodeAt(0)); buf.byte(3); buf.byte(1); buf.u16(0); buf.byte(0);
+
+                let prev = null, totalCs = 0; const spread = q.dither * 36;
+
+                for (let i = 0; i < N; i++) {
+
+                    check(); const d = frames[i], idx = new Uint8Array(w * h);
+
+                    for (let y = 0, o = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4, o++) {
+
+                        let r = d[k], g2 = d[k + 1], b = d[k + 2];
+
+                        if (spread) { const t = (BAYER[(y & 3) << 2 | (x & 3)] / 16 - 0.47) * spread; r = Math.max(0, Math.min(255, r + t)); g2 = Math.max(0, Math.min(255, g2 + t)); b = Math.max(0, Math.min(255, b + t)); }
+
+                        idx[o] = nearest(r | 0, g2 | 0, b | 0);
+
+                    }
+
+                    frames[i] = null;
+
+                    const cs = Math.max(2, Math.round((i + 1) * 100 / fps) - Math.round(i * 100 / fps)); totalCs += cs;
+
+                    let x0 = 0, y0 = 0, fw = w, fh = h, pix = idx, trans = 0;
+
+                    if (prev) {
+
+                        let minx = w, miny = h, maxx = -1, maxy = -1;
+
+                        for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) if (idx[o] !== prev[o]) { if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+
+                        if (maxx < 0) { x0 = y0 = 0; fw = fh = 1; pix = new Uint8Array([TRANS]); trans = 1; }
+
+                        else {
+                            x0 = minx; y0 = miny; fw = maxx - minx + 1; fh = maxy - miny + 1; pix = new Uint8Array(fw * fh); trans = 1;
+
+                            for (let y = 0, o = 0; y < fh; y++) for (let x = 0; x < fw; x++, o++) { const s = (y0 + y) * w + x0 + x; pix[o] = idx[s] === prev[s] ? TRANS : idx[s]; }
+                        }
+
+                    }
+
+                    buf.byte(0x21); buf.byte(0xf9); buf.byte(4); buf.byte(1 << 2 | trans); buf.u16(cs); buf.byte(TRANS); buf.byte(0);
+
+                    buf.byte(0x2c); buf.u16(x0); buf.u16(y0); buf.u16(fw); buf.u16(fh); buf.byte(0);
+
+                    lzw(pix, bits, buf); prev = idx;
+
+                    setP(62 + 38 * (i + 1) / N, `Encoding frame ${i + 1} of ${N}…`); if (i % 2 === 1) await tick();
+
+                }
+
+                buf.byte(0x3b);
+
+                return { blob: new Blob([buf.a.subarray(0, buf.n)], { type: 'image/gif' }), w, h, frames: N, secs: totalCs / 100 };
+
+            }
+
+
+
+            // ---------- run ----------
+
+            function clearResult() { if (result) URL.revokeObjectURL(result.url); result = null; $('res').hidden = true; $('dl').disabled = true; }
+
+            function progress(pct, label) { $('progressBox').hidden = false; $('barFill').style.width = pct + '%'; $('pPct').textContent = Math.round(pct) + '%'; $('bar').setAttribute('aria-valuenow', Math.round(pct)); if (label) $('pLabel').textContent = label; }
+
+            function lock(v) {
+
+                busy = v;['w', 'h', 'tStart', 'tEnd', 'setStart', 'setEnd', 'lock', 'reset', 'another', 'pick'].forEach((id) => $(id).disabled = v);
+
+                document.querySelectorAll('#fpsSet input,#qSet input').forEach((r) => r.disabled = v); $('cancel').hidden = !v; $('run').disabled = v; if (v) $('dl').disabled = true; else { $('dl').disabled = !result; updateInfo(); }
+
+            }
+
+            $('cancel').addEventListener('click', () => { cancelled = true; $('pLabel').textContent = 'Cancelling…'; });
+
+            $('run').addEventListener('click', async () => {
+
+                if (!file || busy || !validate()) return; show($('err'), ''); cancelled = false; player.pause(); clearResult(); lock(true); progress(0, 'Starting…');
+
+                try {
+
+                    const r = await makeGif(progress); result = { ...r, url: URL.createObjectURL(r.blob) };
+
+                    $('gifImg').src = result.url; $('res').hidden = false; progress(100, 'Done');
+
+                    const d = $('gifDims'); d.textContent = ''; const add = (k, v) => { const s = mk('span', '', k + ' '); s.append(mk('b', '', v)); d.append(s); };
+
+                    add('Size', fmtBytes(r.blob.size)); add('Duration', r.secs.toFixed(1) + ' s'); add('Dimensions', `${r.w} × ${r.h}`); add('Frames', r.frames);
+
+                    if (r.blob.size > 15 * 1048576) show($('warn'), `This GIF is large (${fmtBytes(r.blob.size)}) and may load slowly or be rejected by some apps. Try a shorter clip, a lower FPS or a smaller width.`);
+
+                    $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+
+                } catch (e) {
+
+                    $('progressBox').hidden = true; if (e.message !== 'cancelled') show($('err'), e.message || 'The GIF could not be created. Please try again with different settings.');
+
+                } finally { lock(false); }
+
+            });
+
+
+
+            // ---------- saving ----------
+
+            $('dl').addEventListener('click', async () => {
+
+                if (!result) return; show($('err'), ''); const name = (file.name.replace(/\.[^.]+$/, '') || 'video') + '.gif';
+                try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename: name, data: result.blob }); return; } }
+                catch (e) { if (e && e.code === 'declined') return; return show($('err'), 'The file could not be saved. Please try again.'); }
+                const a = document.createElement('a'); a.href = result.url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+            });
+        })();
+    </script>
 
 </div>
