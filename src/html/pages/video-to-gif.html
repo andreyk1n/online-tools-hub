@@ -1,15 +1,46 @@
 @@include('partials/head.html', {
-  "title": "Video to GIF — Online Tools Hub",
-  "description": "Turn MP4, WebM and MOV clips into animated GIFs in your browser. Trim, resize and download. No uploads."
+"title": "Video to GIF — Online Tools Hub",
+"description": "Turn MP4, WebM and MOV clips into animated GIFs in your browser. Trim, resize and download. No uploads."
 })
 
 <div class="wrapper">
-  @@include('partials/header.html')
+    @@include('partials/header.html')
 
-  <main class="main">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <symbol id="i-wand" viewBox="0 0 24 24">
+                <path d="m15 4 5 5L9 20H4v-5L15 4z" />
+            </symbol>
+            <symbol id="i-play" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m10 8 6 4-6 4V8z" />
+            </symbol>
+            <symbol id="i-upload" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </symbol>
+            <symbol id="i-down" viewBox="0 0 24 24">
+                <path d="M12 5v14M19 12l-7 7-7-7" />
+            </symbol>
+            <symbol id="i-link" viewBox="0 0 24 24">
+                <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
+                <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
+            </symbol>
+            <symbol id="i-reset" viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+            </symbol>
+        </defs>
+    </svg>
 
-  </main>
+    <main class="main">
+        @@include('components/intro.html', {
+        "titleFirst": "Video to",
+        "titleSecond": "Gif",
+        "icon": "play",
+        "description": "Pick a moment from an MP4, WebM or MOV video and turn it into a looping animated GIF. Trim, resize and download, all inside your browser."
+        })
+    </main>
 
-  @@include('partials/footer.html')
+    @@include('partials/footer.html')
 
 </div>
