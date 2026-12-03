@@ -1,0 +1,108 @@
+<section class="tool" aria-label="Video to GIF converter">
+    <div class="container">
+        <div class="layout">
+            <div class="drop" id="drop">
+                <div class="drop__icon"><svg class="icon" aria-hidden="true">
+                        <use href="#i-upload" />
+                    </svg></div>
+                <h2 class="drop__title">Drop your video here</h2>
+                <p class="drop__hint">MP4, WebM or MOV · up to 500 MB</p>
+                <button class="btn" type="button" id="pick">Choose video</button>
+                <input type="file" id="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden>
+                <div class="note note--err" id="addErr" role="alert" hidden></div>
+            </div>
+            <div class="card prev" id="prev" hidden>
+                <div class="workspace">
+                    <div class="stagewrap"><video id="player" controls playsinline preload="metadata"></video></div>
+                    <div class="trim">
+                        <span class="label" style="margin:0">Trim clip</span>
+                        <div class="trimbar" aria-hidden="true"><i id="trimFill"></i></div>
+                        <div class="trow"><label for="tStart">Start</label><input type="range" id="tStart" min="0"
+                                max="1" step="0.1" value="0"><output id="oStart">0:00.0</output></div>
+                        <div class="trow"><label for="tEnd">End</label><input type="range" id="tEnd" min="0" max="1"
+                                step="0.1" value="1"><output id="oEnd">0:00.0</output></div>
+                        <div class="toolbar">
+                            <button class="tbtn" type="button" id="setStart">Start = current time</button>
+                            <button class="tbtn" type="button" id="setEnd">End = current time</button>
+                        </div>
+                    </div>
+                    <p class="dims" id="dims" aria-live="polite"></p>
+                </div>
+            </div>
+            <aside class="side" id="side" hidden>
+                <div class="card">
+                    <fieldset id="sizeSet">
+                        <legend class="label">Size in pixels</legend>
+                        <div class="sizes">
+                            <div class="field"><label for="w">Width</label><input id="w" inputmode="numeric"
+                                    autocomplete="off"></div>
+                            <button class="link" type="button" id="lock" aria-pressed="true"
+                                aria-label="Keep proportions" title="Keep proportions"><svg class="icon"
+                                    aria-hidden="true">
+                                    <use href="#i-link" />
+                                </svg></button>
+                            <div class="field"><label for="h">Height</label><input id="h" inputmode="numeric"
+                                    autocomplete="off"></div>
+                        </div>
+                        <p class="hint">From 16 to 1000 px. Smaller GIFs are much lighter.</p>
+                    </fieldset>
+                    <fieldset id="fpsSet">
+                        <legend class="label">Frames per second</legend>
+                        <div class="opts">
+                            <label class="opt"><input type="radio" name="fps" value="5"><span>5</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="10"><span>10</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="15" checked><span>15</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="20"><span>20</span></label>
+                            <label class="opt"><input type="radio" name="fps" value="25"><span>25</span></label>
+                        </div>
+                    </fieldset>
+                    <fieldset id="qSet">
+                        <legend class="label">Quality</legend>
+                        <div class="opts opts--3">
+                            <label class="opt"><input type="radio" name="q" value="high"><span>High</span></label>
+                            <label class="opt"><input type="radio" name="q" value="medium"
+                                    checked><span>Medium</span></label>
+                            <label class="opt"><input type="radio" name="q" value="low"><span>Low</span></label>
+                        </div>
+                        <p class="hint" id="qHint"></p>
+                    </fieldset>
+                    <div class="estimate sep" aria-live="polite">
+                        <div class="stat"><small>Frames</small><b id="eFrames">–</b></div>
+                        <div class="stat"><small>Est. size</small><b id="eSize">–</b></div>
+                        <div class="stat"><small>Est. time</small><b id="eTime">–</b></div>
+                    </div>
+                </div>
+                <div id="progressBox" hidden>
+                    <div class="status"><span id="pLabel">Converting…</span><span id="pPct">0%</span></div>
+                    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0"><i id="barFill"></i></div>
+                </div>
+                <div class="note note--warn" id="warn" hidden></div>
+                <div class="note note--err" id="err" role="alert" hidden></div>
+                <div class="actions">
+                    <button class="btn" type="button" id="run" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-play" />
+                        </svg>Convert to GIF</button>
+                    <button class="btn btn--soft" type="button" id="cancel" hidden>Cancel</button>
+                    <button class="btn btn--green" type="button" id="dl" disabled><svg class="icon" aria-hidden="true">
+                            <use href="#i-down" />
+                        </svg>Download GIF</button>
+                    <div class="row">
+                        <button class="btn btn--soft" type="button" id="reset"><svg class="icon" aria-hidden="true">
+                                <use href="#i-reset" />
+                            </svg>Reset</button>
+                        <button class="btn btn--soft" type="button" id="another"><svg class="icon" aria-hidden="true">
+                                <use href="#i-upload" />
+                            </svg>Other video</button>
+                    </div>
+                </div>
+            </aside>
+            <div class="card res" id="res" hidden>
+                <h2>Your GIF</h2>
+                <div class="gifwrap"><img id="gifImg" alt="Preview of the generated animated GIF"></div>
+                <p class="dims" id="gifDims"></p>
+            </div>
+        </div>
+        <p class="privacy">Your video is processed locally and is never uploaded or stored.</p>
+    </div>
+</section>
