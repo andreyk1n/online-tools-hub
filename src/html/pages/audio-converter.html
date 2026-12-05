@@ -1,0 +1,48 @@
+@@include('partials/head.html', {
+"title": "Audio Converter — Online Tools Hub",
+"description": "Convert an audio file to MP3, WAV or OGG right in your browser. No uploads, no sign-up."
+})
+
+<div class="wrapper">
+    @@include('partials/header.html')
+
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <symbol id="i-wand" viewBox="0 0 24 24">
+                <path d="m15 4 5 5L9 20H4v-5L15 4z" />
+            </symbol>
+            <symbol id="i-audio" viewBox="0 0 24 24">
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+            </symbol>
+            <symbol id="i-upload" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </symbol>
+            <symbol id="i-down" viewBox="0 0 24 24">
+                <path d="M12 5v14M19 12l-7 7-7-7" />
+            </symbol>
+            <symbol id="i-x" viewBox="0 0 24 24">
+                <path d="M18 6 6 18M6 6l12 12" />
+            </symbol>
+            <symbol id="i-convert" viewBox="0 0 24 24">
+                <path d="m17 1 4 4-4 4" />
+                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                <path d="m7 23-4-4 4-4" />
+                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </symbol>
+        </defs>
+    </svg>
+
+
+    <main class="main">
+        @@include('components/intro.html', {
+        "titleFirst": "Audio",
+        "titleSecond": "Converter",
+        "icon": "audio",
+        "description": "Convert an audio file to MP3, WAV or OGG in a few clicks. Everything happens in your browser, so your file never leaves your device."
+        })
+    </main>
+
+    @@include('partials/footer.html')
+</div>
