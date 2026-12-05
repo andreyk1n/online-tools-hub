@@ -1,0 +1,63 @@
+<section class="tool" aria-label="Audio converter">
+    <div class="container">
+        <div class="drop" id="drop">
+            <div class="drop__icon"><svg class="icon" aria-hidden="true">
+                    <use href="#i-upload" />
+                </svg></div>
+            <h2 class="drop__title">Drop an audio file here</h2>
+            <p class="drop__hint">MP3, WAV, OGG, FLAC, M4A or AAC · up to 100 MB</p>
+            <button class="btn" type="button" id="pick">Choose file</button>
+            <input type="file" id="file" accept=".mp3,.wav,.ogg,.flac,.m4a,.aac,audio/*" hidden>
+            <div class="note note--err" id="addErr" role="alert" hidden></div>
+        </div>
+        <div class="card panel" id="panel" hidden>
+            <div class="file">
+                <div class="thumb"><svg class="icon" aria-hidden="true">
+                        <use href="#i-audio" />
+                    </svg></div>
+                <div class="finfo">
+                    <p class="fname" id="fname"></p>
+                    <p class="fmeta" id="fmeta"></p>
+                </div>
+                <button class="iconbtn" type="button" id="remove" aria-label="Remove file"><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#i-x" />
+                    </svg></button>
+            </div>
+            <audio id="orig" controls preload="metadata"></audio>
+            <fieldset id="fSet">
+                <legend class="label">Convert to</legend>
+                <div class="opts opts--3">
+                    <label class="opt"><input type="radio" name="f" value="mp3" checked><span>MP3</span></label>
+                    <label class="opt"><input type="radio" name="f" value="wav"><span>WAV</span></label>
+                    <label class="opt"><input type="radio" name="f" value="ogg"><span>OGG</span></label>
+                </div>
+                <p class="hint" id="fHint"></p>
+            </fieldset>
+            <div id="progressBox" hidden>
+                <div class="status"><span id="pLabel">Converting…</span><span id="pPct">0%</span></div>
+                <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i
+                        id="barFill"></i></div>
+            </div>
+            <div class="note note--info" id="info" hidden></div>
+            <div class="note note--err" id="err" role="alert" hidden></div>
+            <button class="btn" type="button" id="run"><svg class="icon" aria-hidden="true">
+                    <use href="#i-convert" />
+                </svg>Convert</button>
+            <div class="result" id="result" hidden>
+                <b id="rTitle">Done</b>
+                <p class="meta" id="rMeta"></p>
+                <audio id="resAudio" controls preload="metadata"></audio>
+                <div class="row">
+                    <button class="btn btn--green" type="button" id="dl"><svg class="icon" aria-hidden="true">
+                            <use href="#i-down" />
+                        </svg>Download</button>
+                    <button class="btn btn--soft" type="button" id="another"><svg class="icon" aria-hidden="true">
+                            <use href="#i-upload" />
+                        </svg>Another file</button>
+                </div>
+            </div>
+        </div>
+        <p class="privacy">Your audio is processed locally and is never uploaded or stored.</p>
+    </div>
+</section>

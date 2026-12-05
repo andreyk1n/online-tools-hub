@@ -72,6 +72,7 @@ function addPageStyles() {
     'terms-of-use': 'terms-of-use',
     'video-compressor': 'video-compressor',
     'video-to-gif': 'video-to-gif',
+    'audio-converter': 'audio-converter',
   };
 
   return through2.obj(function (file, _, cb) {
