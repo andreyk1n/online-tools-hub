@@ -1,0 +1,56 @@
+<section class="tool" aria-label="JSON formatter">
+    <div class="container">
+        <div class="card">
+            <div class="toolbar" role="toolbar" aria-label="JSON actions">
+                <button class="btn btn--sm" type="button" id="format">Format</button>
+                <button class="btn btn--soft btn--sm" type="button" id="minify">Minify</button>
+                <button class="btn btn--soft btn--sm" type="button" id="validate">Validate</button>
+                <label class="sel" for="indent">Indent
+                    <select id="indent">
+                        <option value="2" selected>2 spaces</option>
+                        <option value="4">4 spaces</option>
+                        <option value="tab">Tab</option>
+                    </select></label>
+                <span class="grow"></span>
+                <button class="btn btn--soft btn--sm" type="button" id="open"><svg class="icon" aria-hidden="true">
+                        <use href="#i-file" />
+                    </svg>Open file</button>
+                <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
+            </div>
+            <div class="editor">
+                <div class="pane">
+                    <div class="panehead">
+                        <h2><label for="input">Input</label></h2><span class="count" id="inCount"></span>
+                    </div>
+                    <textarea class="code" id="input" spellcheck="false" autocomplete="off" autocapitalize="off"
+                        wrap="off"
+                        placeholder='Paste your JSON here, for example: {"name": "Online Tools Hub", "free": true}'></textarea>
+                </div>
+                <div class="pane">
+                    <div class="panehead">
+                        <h2><label for="output">Result</label></h2><span class="count" id="outCount"></span>
+                    </div>
+                    <textarea class="code" id="output" readonly spellcheck="false" wrap="off"
+                        placeholder="The formatted result will appear here."></textarea>
+                </div>
+            </div>
+            <div class="toolbar" style="margin:1rem 0 0" role="toolbar" aria-label="Result actions">
+                <button class="btn btn--green btn--sm" type="button" id="copy" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#i-copy" />
+                    </svg>Copy</button>
+                <button class="btn btn--soft btn--sm" type="button" id="download" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#i-down" />
+                    </svg>Download .json</button>
+                <span class="grow"></span>
+                <button class="btn btn--soft btn--sm" type="button" id="clear"><svg class="icon" aria-hidden="true">
+                        <use href="#i-trash" />
+                    </svg>Clear</button>
+            </div>
+            <div class="status" id="status" aria-live="polite"></div>
+        </div>
+        <p class="privacy">Your JSON is processed locally and is never uploaded or stored. Tip: press Ctrl+Enter
+            (Cmd+Enter) to format.</p>
+    </div>
+</section>

@@ -38,8 +38,281 @@
         "icon": "braces",
         "description": "Paste your JSON to format it with clean indentation, minify it into one line or check it for errors. Everything runs in your browser, so your data stays private."
         })
+
+        @@include('components/json-formatter.html')
+
     </main>
 
     @@include('partials/footer.html')
+
+    <script>
+
+        (() => {
+
+            const $ = (id) => document.getElementById(id);
+
+            const input = $('input'), output = $('output');
+
+            const show = (el, t) => { el.hidden = !t; if (t) el.textContent = t; };
+
+            const nf = new Intl.NumberFormat('en');
+
+            const fmtBytes = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+
+            const clean = (s) => s.replace(/^\uFEFF/, '');
+
+            $('year').textContent = new Date().getFullYear();
+
+
+
+            function lineCol(text, pos) { pos = Math.max(0, Math.min(pos, text.length)); const before = text.slice(0, pos); return { line: before.split('\n').length, col: pos - before.lastIndexOf('\n') }; }
+
+            function posFrom(text, line, col) { const lines = text.split('\n'); let p = 0; for (let i = 0; i < line - 1 && i < lines.length; i++) p += lines[i].length + 1; return Math.min(text.length, p + Math.max(0, col - 1)); }
+
+            function counts() {
+
+                const t = input.value, o = output.value;
+
+                $('inCount').textContent = t ? `${nf.format(t.split('\n').length)} lines · ${fmtBytes(new Blob([t]).size)}` : '';
+
+                $('outCount').textContent = o ? `${nf.format(o.split('\n').length)} lines · ${fmtBytes(new Blob([o]).size)}` : '';
+
+                $('copy').disabled = $('download').disabled = !o;
+
+            }
+
+
+
+            function explain(msg) {
+
+                let m;
+
+                if (/unexpected end|end of (json|data)|unterminated/i.test(msg)) return 'The JSON ends unexpectedly. A closing bracket, brace or quote is probably missing.';
+
+                if (/after property value|after array element|expected ',' or/i.test(msg)) return 'A comma or a closing bracket is expected here. Check for a missing comma between items.';
+
+                if (/property name|expected double-quoted/i.test(msg)) return 'A property name in double quotes is expected here. Look for a trailing comma, a missing quote or single quotes.';
+
+                if (/non-whitespace character after|after json/i.test(msg)) return 'Extra text was found after the end of the JSON.';
+
+                if (/bad control character|control character/i.test(msg)) return 'A line break or control character appears inside a string. Use \\n instead.';
+
+                if (/bad escaped|escape/i.test(msg)) return 'An invalid escape sequence was found inside a string.';
+
+                if ((m = msg.match(/Unexpected token\s+'?([^'\s]+)'?/i))) return `Unexpected character “${m[1]}”. Check for a missing comma, quote or bracket, or for single quotes and comments, which JSON does not allow.`;
+
+                if (/unexpected (character|identifier|string|number)|not valid json|invalid/i.test(msg)) return 'The text is not valid JSON. Check quotes, commas and brackets near this spot.';
+
+                return 'The text is not valid JSON.';
+
+            }
+
+            function describe(text, err) {
+
+                const msg = String(err && err.message || err); let pos = null, line = null, col = null, r;
+
+                if ((r = msg.match(/line (\d+) column (\d+)/i))) { line = +r[1]; col = +r[2]; pos = posFrom(text, line, col); }
+
+                else if ((r = msg.match(/position (\d+)/i))) { pos = +r[1]; }
+
+                else if (/unexpected end|end of json/i.test(msg)) pos = text.length;
+
+                else if ((r = msg.match(/Unexpected token '([\s\S]+?)', (\.\.\.)?"([\s\S]*?)"(\.\.\.)? is not valid JSON/i))) {
+
+                    // V8 gives only a snippet around the bad token: locate that snippet in the text
+
+                    const tok = r[1], pre = !!r[2], body = r[3], base = text.indexOf(body); let idx = -1;
+
+                    if (base >= 0) {
+
+                        if (pre) idx = 10;
+
+                        else for (let i = 1; i <= body.length; i++) {
+
+                            try { JSON.parse(body.slice(0, i)); } catch (e2) {
+
+                                const m2 = String(e2.message), pm = m2.match(/position (\d+)/i);
+
+                                if (/unexpected end|end of json/i.test(m2) || (pm && +pm[1] >= i)) continue; // still a valid prefix
+
+                                idx = pm ? +pm[1] : i - 1; break;
+
+                            }
+
+                        }
+
+                        if (idx >= 0 && body[idx] === tok[0]) pos = base + idx;
+
+                    }
+
+                }
+
+                if (pos != null && line == null) ({ line, col } = lineCol(text, pos));
+
+                return { msg, pos, line, col, text: explain(msg) };
+
+            }
+
+            function clip(text, line, col) {
+
+                const src = text.split('\n')[line - 1] || ''; const start = Math.max(0, col - 41), seg = src.slice(start, start + 80);
+
+                return `${start ? '…' : ''}${seg}${start + 80 < src.length ? '…' : ''}\n${' '.repeat((start ? 1 : 0) + Math.max(0, col - 1 - start))}^`;
+
+            }
+
+
+
+            const status = $('status');
+
+            function clearStatus() { status.textContent = ''; input.classList.remove('has-error'); }
+
+            function box(kind, title, lines, extra) {
+
+                clearStatus(); const d = document.createElement('div'); d.className = 'msg msg--' + kind; d.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+
+                const b = document.createElement('b'); b.textContent = title; d.append(b);
+
+                (lines || []).forEach((t) => { const p = document.createElement('p'); p.textContent = t; d.append(p); });
+
+                if (extra) d.append(extra); status.append(d); return d;
+
+            }
+
+            function showError(text, err) {
+
+                const e = describe(text, err); input.classList.add('has-error'); const wrap = document.createDocumentFragment();
+
+                if (e.line != null) { const pre = document.createElement('pre'); pre.textContent = clip(text, e.line, e.col); wrap.append(pre); }
+
+                const row = document.createElement('div'); row.className = 'row';
+
+                if (e.pos != null) { const go = document.createElement('button'); go.type = 'button'; go.className = 'link-btn'; go.textContent = 'Go to error'; go.addEventListener('click', () => goTo(e)); row.append(go); }
+
+                wrap.append(row);
+
+                const title = e.line != null ? `Invalid JSON · line ${e.line}, column ${e.col}` : 'Invalid JSON';
+
+                const lines = [e.text]; if (e.line == null) lines.push('This browser did not report the position of the error.');
+
+                const small = document.createElement('p'); small.style.opacity = '.75'; small.textContent = 'Browser message: ' + e.msg; wrap.append(small);
+
+                const d = box('err', title, lines, wrap); if (e.pos != null) goTo(e, true); return d;
+
+            }
+
+            function goTo(e, soft) {
+
+                if (soft && matchMedia('(pointer: coarse)').matches) return; // do not pop the keyboard on phones
+
+                input.focus({ preventScroll: soft }); input.setSelectionRange(e.pos, Math.min(input.value.length, e.pos + 1));
+
+                const lh = parseFloat(getComputedStyle(input).lineHeight) || 22; input.scrollTop = Math.max(0, (e.line - 3) * lh);
+
+            }
+
+            function precisionWarning(text) { return /[:\[,]\s*-?\d{17,}(?![\d.eE])/.test(text) ? 'Very large numbers (over 16 digits) may lose precision when formatted. This is a limit of JavaScript numbers.' : ''; }
+
+
+
+            function read() {
+
+                const text = clean(input.value);
+
+                if (!text.trim()) { box('warn', 'Nothing to process', ['Paste or type some JSON in the input field first.']); input.focus(); return null; }
+
+                try { return { text, value: JSON.parse(text) }; } catch (err) { output.value = ''; counts(); showError(text, err); return null; }
+
+            }
+
+            const indent = () => { const v = $('indent').value; return v === 'tab' ? '\t' : +v; };
+
+            function summary(v) {
+
+                if (Array.isArray(v)) return `Array with ${nf.format(v.length)} item${v.length === 1 ? '' : 's'}`;
+
+                if (v && typeof v === 'object') { const n = Object.keys(v).length; return `Object with ${nf.format(n)} key${n === 1 ? '' : 's'}`; }
+
+                return `A single ${v === null ? 'null' : typeof v} value`;
+
+            }
+
+            function done(title, r, extraLines) {
+
+                const lines = [summary(r.value) + '.']; const w = precisionWarning(r.text); if (extraLines) lines.push(...extraLines);
+
+                const d = box('ok', title, lines); if (w) { const p = document.createElement('p'); p.textContent = w; d.append(p); }
+
+            }
+
+            $('format').addEventListener('click', () => { const r = read(); if (!r) return; output.value = JSON.stringify(r.value, null, indent()); counts(); done('Formatted successfully', r); });
+
+            $('minify').addEventListener('click', () => { const r = read(); if (!r) return; output.value = JSON.stringify(r.value); counts(); const saved = r.text.length - output.value.length; done('Minified successfully', r, saved > 0 ? [`Saved ${nf.format(saved)} characters.`] : null); });
+
+            $('validate').addEventListener('click', () => { const r = read(); if (!r) return; done('Valid JSON', r, ['No syntax errors were found.']); });
+
+            $('clear').addEventListener('click', () => { input.value = ''; output.value = ''; clearStatus(); counts(); input.focus(); });
+
+            input.addEventListener('input', () => { counts(); if (input.classList.contains('has-error')) clearStatus(); });
+
+            input.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $('format').click(); } });
+
+
+
+            // copy
+
+            $('copy').addEventListener('click', async () => {
+
+                const t = output.value; if (!t) return; let ok = false;
+
+                try { await navigator.clipboard.writeText(t); ok = true; } catch { }
+
+                if (!ok) { try { output.focus(); output.select(); ok = document.execCommand('copy'); output.setSelectionRange(0, 0); } catch { } }
+
+                const b = $('copy'), old = b.lastChild.textContent;
+
+                if (ok) { b.lastChild.textContent = 'Copied!'; setTimeout(() => { b.lastChild.textContent = old; }, 1600); }
+
+                else { output.focus(); output.select(); box('warn', 'Could not copy automatically', ['The result is selected. Press Ctrl+C (or Cmd+C) to copy it.']); }
+
+            });
+
+
+
+            // file open and download
+
+            $('open').addEventListener('click', () => $('file').click());
+
+            $('file').addEventListener('change', async (e) => {
+
+                const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+
+                if (f.size > 20 * 1024 * 1024) return void box('err', 'File is too large', ['Please choose a file smaller than 20 MB.']);
+
+                try { input.value = await f.text(); clearStatus(); output.value = ''; counts(); } catch { box('err', 'Could not read the file', ['Please try another file.']); }
+
+            });
+
+            document.addEventListener('dragover', (e) => e.preventDefault());
+
+            document.addEventListener('drop', async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.size < 20 * 1024 * 1024) { try { input.value = await f.text(); clearStatus(); output.value = ''; counts(); } catch { } } });
+
+            $('download').addEventListener('click', async () => {
+
+                const t = output.value; if (!t) return; const blob = new Blob([t], { type: 'application/json' });
+
+                let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch { }
+
+                if (dl) { try { await dl.save({ filename: 'formatted.json', data: blob }); } catch (e) { if (!e || e.code !== 'declined') box('err', 'The file could not be saved', ['Please try again.']); } return; }
+
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'formatted.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+
+            });
+
+            counts();
+
+        })();
+
+    </script>
 
 </div>

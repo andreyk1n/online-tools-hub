@@ -73,6 +73,8 @@ function addPageStyles() {
     'video-compressor': 'video-compressor',
     'video-to-gif': 'video-to-gif',
     'audio-converter': 'audio-converter',
+    'json-formatter': 'json-formatter',
+    'base64-encoder': 'base64-encoder'
   };
 
   return through2.obj(function (file, _, cb) {
