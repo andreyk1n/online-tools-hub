@@ -1,0 +1,53 @@
+<section class="tool" aria-label="Base64 encoder and decoder">
+    <div class="container">
+        <div class="card">
+            <div class="toolbar" role="toolbar" aria-label="Mode">
+                <div class="modes" role="radiogroup" aria-label="Mode">
+                    <label class="mode"><input type="radio" name="mode" value="encode"
+                            checked><span>Encode</span></label>
+                    <label class="mode"><input type="radio" name="mode" value="decode"><span>Decode</span></label>
+                </div>
+                <label class="chk" id="urlWrap"><input type="checkbox" id="urlsafe"> URL-safe</label>
+                <span class="grow"></span>
+                <button class="btn btn--soft btn--sm" type="button" id="swap" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#i-swap" />
+                    </svg>Use result as input</button>
+            </div>
+            <div class="editor">
+                <div class="pane">
+                    <div class="panehead">
+                        <h2><label for="input" id="inLabel">Text to encode</label></h2><span class="count"
+                            id="inCount"></span>
+                    </div>
+                    <textarea class="code wrap" id="input" spellcheck="false" autocomplete="off"
+                        autocapitalize="off"></textarea>
+                </div>
+                <div class="pane">
+                    <div class="panehead">
+                        <h2><label for="output" id="outLabel">Base64 result</label></h2><span class="count"
+                            id="outCount"></span>
+                    </div>
+                    <textarea class="code" id="output" readonly spellcheck="false"
+                        placeholder="The result will appear here."></textarea>
+                </div>
+            </div>
+            <div class="toolbar" style="margin:1rem 0 0" role="toolbar" aria-label="Actions">
+                <button class="btn btn--sm" type="button" id="run"><svg class="icon" aria-hidden="true">
+                        <use href="#i-play" />
+                    </svg>Encode</button>
+                <button class="btn btn--green btn--sm" type="button" id="copy" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#i-copy" />
+                    </svg>Copy</button>
+                <span class="grow"></span>
+                <button class="btn btn--soft btn--sm" type="button" id="clear"><svg class="icon" aria-hidden="true">
+                        <use href="#i-trash" />
+                    </svg>Clear</button>
+            </div>
+            <div class="status" id="status" aria-live="polite"></div>
+        </div>
+        <p class="privacy">Your text is processed locally and is never uploaded or stored. Tip: press Ctrl+Enter
+            (Cmd+Enter) to run.</p>
+    </div>
+</section>

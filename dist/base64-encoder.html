@@ -88,6 +88,60 @@
         <p class="tool-intro__description">Turn text into Base64 or decode Base64 back into readable text. Emoji and non-Latin letters are supported, and everything runs in your browser.</p>
     </div>
 </section>
+
+        <section class="tool" aria-label="Base64 encoder and decoder">
+    <div class="container">
+        <div class="card">
+            <div class="toolbar" role="toolbar" aria-label="Mode">
+                <div class="modes" role="radiogroup" aria-label="Mode">
+                    <label class="mode"><input type="radio" name="mode" value="encode"
+                            checked><span>Encode</span></label>
+                    <label class="mode"><input type="radio" name="mode" value="decode"><span>Decode</span></label>
+                </div>
+                <label class="chk" id="urlWrap"><input type="checkbox" id="urlsafe"> URL-safe</label>
+                <span class="grow"></span>
+                <button class="btn btn--soft btn--sm" type="button" id="swap" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#i-swap" />
+                    </svg>Use result as input</button>
+            </div>
+            <div class="editor">
+                <div class="pane">
+                    <div class="panehead">
+                        <h2><label for="input" id="inLabel">Text to encode</label></h2><span class="count"
+                            id="inCount"></span>
+                    </div>
+                    <textarea class="code wrap" id="input" spellcheck="false" autocomplete="off"
+                        autocapitalize="off"></textarea>
+                </div>
+                <div class="pane">
+                    <div class="panehead">
+                        <h2><label for="output" id="outLabel">Base64 result</label></h2><span class="count"
+                            id="outCount"></span>
+                    </div>
+                    <textarea class="code" id="output" readonly spellcheck="false"
+                        placeholder="The result will appear here."></textarea>
+                </div>
+            </div>
+            <div class="toolbar" style="margin:1rem 0 0" role="toolbar" aria-label="Actions">
+                <button class="btn btn--sm" type="button" id="run"><svg class="icon" aria-hidden="true">
+                        <use href="#i-play" />
+                    </svg>Encode</button>
+                <button class="btn btn--green btn--sm" type="button" id="copy" disabled><svg class="icon"
+                        aria-hidden="true">
+                        <use href="#i-copy" />
+                    </svg>Copy</button>
+                <span class="grow"></span>
+                <button class="btn btn--soft btn--sm" type="button" id="clear"><svg class="icon" aria-hidden="true">
+                        <use href="#i-trash" />
+                    </svg>Clear</button>
+            </div>
+            <div class="status" id="status" aria-live="polite"></div>
+        </div>
+        <p class="privacy">Your text is processed locally and is never uploaded or stored. Tip: press Ctrl+Enter
+            (Cmd+Enter) to run.</p>
+    </div>
+</section>
     </main>
 
     <footer class="site-footer">
@@ -133,4 +187,182 @@
 </body>
 
 </html>
+
+    <script>
+
+        (() => {
+
+            const $ = (id) => document.getElementById(id);
+
+            const input = $('input'), output = $('output'), status = $('status');
+
+            const nf = new Intl.NumberFormat('en');
+
+            $('year').textContent = new Date().getFullYear();
+
+            const mode = () => document.querySelector('input[name=mode]:checked').value;
+
+            const byteLen = (s) => new TextEncoder().encode(s).length;
+
+
+
+            // ---- Base64 core (Unicode-safe) ----
+
+            function encodeText(text, urlSafe) {
+
+                const bytes = new TextEncoder().encode(text); let bin = '';
+
+                for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+
+                let out = btoa(bin); if (urlSafe) out = out.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return out;
+
+            }
+
+            class B64Error extends Error { }
+
+            function posInfo(text, idx) { const before = text.slice(0, idx); return { line: before.split('\n').length, col: idx - before.lastIndexOf('\n') }; }
+
+            function decodeText(raw) {
+
+                let text = raw.replace(/^\s*data:[^,]*;base64,/i, ''); const offset = raw.length - text.length;
+
+                if (!text.trim()) throw new B64Error('Please enter some Base64 text to decode.');
+
+                let clean = '';
+
+                for (let i = 0; i < text.length; i++) {
+
+                    const ch = text[i]; if (/\s/.test(ch)) continue;
+
+                    if (!/[A-Za-z0-9+/=_-]/.test(ch)) { const p = posInfo(raw, i + offset); throw new B64Error(`Invalid character “${ch}” at line ${p.line}, column ${p.col}. Base64 only uses letters, digits, + and / (or - and _), with = at the end.`); }
+
+                    clean += ch;
+
+                }
+
+                const pad = clean.indexOf('=');
+
+                if (pad !== -1 && !/^={1,2}$/.test(clean.slice(pad))) throw new B64Error('The padding character “=” can only appear at the very end (one or two times).');
+
+                let body = clean.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+
+                if (body.length % 4 === 1) throw new B64Error('The Base64 text is incomplete: its length is not valid, so a character is probably missing.');
+
+                body += '='.repeat((4 - body.length % 4) % 4);
+
+                let bin; try { bin = atob(body); } catch { throw new B64Error('This text is not valid Base64.'); }
+
+                const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+
+                try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+
+                catch { throw new B64Error('The data is valid Base64, but it does not decode to readable UTF-8 text. It may be binary content such as an image or a file.'); }
+
+            }
+
+
+
+            // ---- UI ----
+
+            function counts() {
+
+                const t = input.value, o = output.value;
+
+                $('inCount').textContent = t ? `${nf.format(t.length)} chars · ${nf.format(byteLen(t))} bytes` : '';
+
+                $('outCount').textContent = o ? `${nf.format(o.length)} chars · ${nf.format(byteLen(o))} bytes` : '';
+
+                $('copy').disabled = $('swap').disabled = !o;
+
+            }
+
+            function clearStatus() { status.textContent = ''; input.classList.remove('has-error'); }
+
+            function box(kind, title, lines) {
+
+                clearStatus(); const d = document.createElement('div'); d.className = 'msg msg--' + kind; d.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+
+                const b = document.createElement('b'); b.textContent = title; d.append(b);
+
+                (lines || []).forEach((t) => { const p = document.createElement('p'); p.textContent = t; d.append(p); }); status.append(d);
+
+            }
+
+            function syncMode() {
+
+                const enc = mode() === 'encode';
+
+                $('run').lastChild.textContent = enc ? 'Encode' : 'Decode'; $('urlWrap').hidden = !enc;
+
+                $('inLabel').textContent = enc ? 'Text to encode' : 'Base64 to decode'; $('outLabel').textContent = enc ? 'Base64 result' : 'Decoded text';
+
+                input.placeholder = enc ? 'Type or paste text here, for example: Hello, світе! 👋' : 'Paste Base64 here, for example: SGVsbG8sINGB0LLRltGC0LUhIPCfkYs=';
+
+                output.classList.toggle('wrap', true); output.style.fontFamily = ''; clearStatus();
+
+            }
+
+            function run() {
+
+                const text = input.value; output.value = ''; counts();
+
+                if (mode() === 'encode') {
+
+                    if (!text) { box('warn', 'Nothing to encode', ['Type or paste some text in the input field first.']); input.focus(); return; }
+
+                    try { output.value = encodeText(text, $('urlsafe').checked); } catch { return box('err', 'Could not encode this text', ['The text could not be converted. Please try a shorter text.']); }
+
+                    counts(); const ratio = Math.round((output.value.length / byteLen(text) - 1) * 100);
+
+                    box('ok', 'Encoded successfully', [`${nf.format(byteLen(text))} bytes became ${nf.format(output.value.length)} characters (about ${ratio}% larger).`]);
+
+                } else {
+
+                    try { output.value = decodeText(text); } catch (e) { input.classList.add('has-error'); const d = box('err', 'Could not decode', [e instanceof B64Error ? e.message : 'This text is not valid Base64.']); return; }
+
+                    counts(); box('ok', 'Decoded successfully', [`${nf.format(byteLen(output.value))} bytes of text were restored.`]);
+
+                }
+
+            }
+
+            $('run').addEventListener('click', run);
+
+            document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', syncMode));
+
+            input.addEventListener('input', () => { counts(); if (input.classList.contains('has-error')) clearStatus(); });
+
+            input.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
+
+            $('clear').addEventListener('click', () => { input.value = ''; output.value = ''; clearStatus(); counts(); input.focus(); });
+
+            $('swap').addEventListener('click', () => {
+
+                if (!output.value) return; const next = mode() === 'encode' ? 'decode' : 'encode';
+
+                input.value = output.value; output.value = ''; document.querySelector(`input[name=mode][value=${next}]`).checked = true; syncMode(); counts(); input.focus();
+
+            });
+
+            $('copy').addEventListener('click', async () => {
+
+                const t = output.value; if (!t) return; let ok = false;
+
+                try { await navigator.clipboard.writeText(t); ok = true; } catch { }
+
+                if (!ok) { try { output.focus(); output.select(); ok = document.execCommand('copy'); output.setSelectionRange(0, 0); } catch { } }
+
+                const b = $('copy'), old = b.lastChild.textContent;
+
+                if (ok) { b.lastChild.textContent = 'Copied!'; setTimeout(() => { b.lastChild.textContent = old; }, 1600); }
+
+                else { output.focus(); output.select(); box('warn', 'Could not copy automatically', ['The result is selected. Press Ctrl+C (or Cmd+C) to copy it.']); }
+
+            });
+
+            syncMode(); counts();
+
+        })();
+
+    </script>
 </div>
