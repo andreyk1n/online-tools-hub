@@ -196,4 +196,400 @@
 </body>
 
 </html>
+
+    <script>
+
+        (() => {
+
+            const toI16 = (f) => { const o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) { const v = Math.max(-1, Math.min(1, f[i])); o[i] = v < 0 ? Math.round(v * 32768) : Math.round(v * 32767); } return o; };
+
+
+
+            function encodeWav(chs, sr) {
+
+                const ch = chs.length, n = chs[0].length, data = n * ch * 2, b = new DataView(new ArrayBuffer(44 + data));
+
+                const s = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+
+                s(0, 'RIFF'); b.setUint32(4, 36 + data, true); s(8, 'WAVE'); s(12, 'fmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, ch, true);
+
+                b.setUint32(24, sr, true); b.setUint32(28, sr * ch * 2, true); b.setUint16(32, ch * 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, data, true);
+
+                const i16 = chs.map(toI16); let o = 44;
+
+                for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { b.setInt16(o, i16[c][i], true); o += 2; }
+
+                return new Blob([b.buffer], { type: 'audio/wav' });
+
+            }
+
+
+
+            /* ---- Ogg Opus muxer ---- */
+
+            const OGGCRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i << 24; for (let k = 0; k < 8; k++) c = c & 0x80000000 ? (c << 1) ^ 0x04c11db7 : c << 1; t[i] = c >>> 0; } return t; })();
+
+            function oggOpusMux(packets, channels, inputSamples, preSkip) {
+
+                const serial = (Math.random() * 0xffffffff) >>> 0, pages = []; let seq = 0;
+
+                const page = (pkts, granule, type) => {
+
+                    const segs = []; pkts.forEach((p) => { let l = p.length; while (l >= 255) { segs.push(255); l -= 255; } segs.push(l); });
+
+                    let len = 27 + segs.length; pkts.forEach((p) => len += p.length);
+
+                    const b = new Uint8Array(len), v = new DataView(b.buffer);
+
+                    b.set([0x4f, 0x67, 0x67, 0x53, 0, type]); v.setUint32(6, granule % 4294967296, true); v.setUint32(10, Math.floor(granule / 4294967296), true);
+
+                    v.setUint32(14, serial, true); v.setUint32(18, seq++, true); b[26] = segs.length; b.set(segs, 27); let o = 27 + segs.length; pkts.forEach((p) => { b.set(p, o); o += p.length; });
+
+                    let c = 0; for (let i = 0; i < b.length; i++) c = ((c << 8) ^ OGGCRC[((c >>> 24) ^ b[i]) & 255]) >>> 0; v.setUint32(22, c, true); pages.push(b);
+
+                };
+
+                const head = new Uint8Array(19), hv = new DataView(head.buffer); head.set([...'OpusHead'].map((c) => c.charCodeAt(0))); head[8] = 1; head[9] = channels; hv.setUint16(10, preSkip, true); hv.setUint32(12, 48000, true); hv.setUint16(16, 0, true); head[18] = 0;
+
+                const vendor = [...'Online Tools Hub'].map((c) => c.charCodeAt(0)), tags = new Uint8Array(8 + 4 + vendor.length + 4), tv = new DataView(tags.buffer);
+
+                tags.set([...'OpusTags'].map((c) => c.charCodeAt(0))); tv.setUint32(8, vendor.length, true); tags.set(vendor, 12); tv.setUint32(12 + vendor.length, 0, true);
+
+                page([head], 0, 2); page([tags], 0, 0);
+
+                let cur = [], segCount = 0, enc = 0;
+
+                const segsOf = (p) => Math.floor((p.data || p).length / 255) + 1;
+
+                packets.forEach((p, i) => {
+
+                    if (segCount + segsOf(p) > 255 || cur.length >= 50) { page(cur, enc, 0); cur = []; segCount = 0; }
+
+                    cur.push(p.data || p); segCount += segsOf(p.data || p); enc += p.samples || 960;
+
+                    if (i === packets.length - 1) { page(cur, Math.min(enc, preSkip + inputSamples), 4); cur = []; }
+
+                });
+
+                return new Blob(pages, { type: 'audio/ogg' });
+
+            }
+
+
+
+
+            const $ = (id) => document.getElementById(id);
+
+            const MAX_BYTES = 100 * 1024 * 1024;
+
+            const EXTS = ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac'];
+
+            const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg' };
+
+            const LAME_URLS = ['https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js'];
+
+            let file = null, url = '', result = null, busy = false, opusOK = false, lamePromise = null;
+
+            $('year').textContent = new Date().getFullYear();
+
+
+
+            const fmtBytes = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+
+            const fmtDur = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+            const show = (el, t) => { el.hidden = !t; if (t) el.textContent = t; };
+
+            const tick = () => new Promise((r) => setTimeout(r, 0));
+
+            const ext = (f) => (f.name.split('.').pop() || '').toLowerCase();
+
+            const target = () => document.querySelector('input[name=f]:checked').value;
+
+
+
+            // ---- capability checks ----
+
+            function loadLame() {
+
+                if (lamePromise) return lamePromise;
+
+                lamePromise = (async () => {
+
+                    if (window.lamejs) return true;
+
+                    for (const u of LAME_URLS) {
+
+                        try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); if (window.lamejs) return true; } catch { }
+
+                    }
+
+                    return false;
+
+                })();
+
+                return lamePromise;
+
+            }
+
+            (async () => {
+
+                if ('AudioEncoder' in window && 'AudioData' in window) {
+
+                    try { opusOK = !!(await AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 })).supported; } catch { }
+
+                }
+
+                document.querySelector('input[value=ogg]').disabled = !opusOK;
+
+                if (!opusOK) $('fHint').textContent = 'OGG is not available in this browser. Try a recent version of Chrome or Edge, or choose MP3 or WAV.';
+
+                if (!(window.AudioContext || window.webkitAudioContext)) { show($('addErr'), 'Your browser does not support audio processing. Please use a recent version of Chrome, Edge, Firefox or Safari.'); $('pick').disabled = true; }
+
+                loadLame().then((ok) => { if (!ok) { document.querySelector('input[value=mp3]').disabled = true; if (target() === 'mp3') document.querySelector('input[value=wav]').checked = true; $('fHint').textContent = 'The MP3 encoder could not be loaded (check your internet connection), so MP3 is unavailable. Choose WAV instead.'; } });
+
+            })();
+
+
+
+            // ---- file intake ----
+
+            function loadFile(f) {
+
+                show($('addErr'), ''); if (!f) return;
+
+                if (!EXTS.includes(ext(f)) && !f.type.startsWith('audio/')) return show($('addErr'), 'This file type is not supported. Please choose an audio file such as MP3, WAV, OGG, FLAC, M4A or AAC.');
+
+                if (!f.size) return show($('addErr'), 'This file is empty. Please choose another file.');
+
+                if (f.size > MAX_BYTES) return show($('addErr'), 'This file is larger than 100 MB. Please choose a smaller one.');
+
+                reset(); file = f; url = URL.createObjectURL(f);
+
+                $('fname').textContent = f.name; $('fname').title = f.name;
+
+                const e = (ext(f) || 'audio').toUpperCase(); $('fmeta').textContent = `${e} · ${fmtBytes(f.size)}`;
+
+                const a = $('orig'); a.src = url;
+
+                a.onloadedmetadata = () => { if (isFinite(a.duration)) $('fmeta').textContent = `${e} · ${fmtBytes(f.size)} · ${fmtDur(a.duration)}`; };
+
+                a.onerror = () => show($('err'), 'Your browser cannot play this file, so it may not be able to convert it either. The file may be damaged or use an unsupported codec.');
+
+                $('drop').hidden = true; $('panel').hidden = false; sameFormatNote();
+
+            }
+
+            function reset() {
+
+                if (url) URL.revokeObjectURL(url); clearResult(); file = null; url = '';
+
+                $('orig').removeAttribute('src'); $('orig').load(); show($('err'), ''); show($('info'), ''); $('progressBox').hidden = true;
+
+            }
+
+            function clearResult() { if (result) URL.revokeObjectURL(result.url); result = null; $('result').hidden = true; $('resAudio').removeAttribute('src'); }
+
+            function backToDrop() { if (busy) return; reset(); $('panel').hidden = true; $('drop').hidden = false; }
+
+            $('pick').addEventListener('click', () => $('file').click());
+
+            $('file').addEventListener('change', (e) => { loadFile(e.target.files[0]); e.target.value = ''; });
+
+            $('remove').addEventListener('click', backToDrop);
+
+            $('another').addEventListener('click', () => { if (!busy) $('file').click(); });
+
+            const drop = $('drop');
+
+            document.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+
+            document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('is-over'); });
+
+            document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); if (!busy && e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]); });
+
+            function sameFormatNote() {
+
+                if (!file) return;
+
+                show($('info'), ext(file) === target() ? `This file is already ${target().toUpperCase()}. It will be re-encoded, which can slightly reduce quality.` : '');
+
+            }
+
+            document.querySelectorAll('input[name=f]').forEach((r) => r.addEventListener('change', () => { clearResult(); show($('err'), ''); sameFormatNote(); }));
+
+
+
+            // ---- conversion ----
+
+            function progress(p, label) { $('progressBox').hidden = false; $('barFill').style.width = p + '%'; $('pPct').textContent = Math.round(p) + '%'; $('bar').setAttribute('aria-valuenow', Math.round(p)); if (label) $('pLabel').textContent = label; }
+
+
+
+            async function decode(sr) {
+
+                const AC = window.AudioContext || window.webkitAudioContext, raw = await file.arrayBuffer();
+
+                let ctx; try { ctx = new AC({ sampleRate: sr }); } catch { ctx = new AC(); }
+
+                let buf;
+
+                try { buf = await ctx.decodeAudioData(raw); }
+
+                catch { throw new Error(`Your browser could not read this ${(ext(file) || 'audio').toUpperCase()} file. It may be damaged, or this browser may not support its format. Try Chrome or Edge, or another file.`); }
+
+                finally { ctx.close().catch(() => { }); }
+
+                if (buf.sampleRate !== sr) { const oc = new OfflineAudioContext(buf.numberOfChannels, Math.max(1, Math.ceil(buf.duration * sr)), sr), s = oc.createBufferSource(); s.buffer = buf; s.connect(oc.destination); s.start(); buf = await oc.startRendering(); }
+
+                const n = Math.min(2, buf.numberOfChannels), chs = []; for (let c = 0; c < n; c++) chs.push(buf.getChannelData(c));
+
+                return chs;
+
+            }
+
+            async function encodeMp3(chs, sr, setP) {
+
+                const L = toI16(chs[0]), R = chs[1] ? toI16(chs[1]) : null, enc = new lamejs.Mp3Encoder(chs.length, sr, 192), parts = [], BLK = 1152 * 20;
+
+                for (let i = 0; i < L.length; i += BLK) {
+
+                    const b = R ? enc.encodeBuffer(L.subarray(i, i + BLK), R.subarray(i, i + BLK)) : enc.encodeBuffer(L.subarray(i, i + BLK));
+
+                    if (b.length) parts.push(new Uint8Array(b)); setP(40 + 55 * i / L.length); if (((i / BLK) & 7) === 7) await tick();
+
+                }
+
+                const f = enc.flush(); if (f.length) parts.push(new Uint8Array(f)); return new Blob(parts, { type: 'audio/mpeg' });
+
+            }
+
+            async function encodeOgg(chs, setP) {
+
+                const ch = chs.length, total = chs[0].length, cfg = { codec: 'opus', sampleRate: 48000, numberOfChannels: ch, bitrate: 128000, opus: { frameDuration: 20000 } };
+
+                if (!(await AudioEncoder.isConfigSupported(cfg)).supported) throw new Error('This browser cannot encode OGG audio. Choose MP3 or WAV instead.');
+
+                const packets = []; let encErr = null;
+
+                const enc = new AudioEncoder({ output: (c) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); packets.push({ data: d, samples: Math.round(c.duration * 0.048) }); }, error: (e) => { encErr = e; } });
+
+                enc.configure(cfg);
+
+                const STEP = 4800;
+
+                for (let pos = 0; pos < total && !encErr; pos += STEP) {
+
+                    const len = Math.min(STEP, total - pos), data = new Float32Array(len * ch); for (let c = 0; c < ch; c++) data.set(chs[c].subarray(pos, pos + len), c * len);
+
+                    const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: len, numberOfChannels: ch, timestamp: Math.round(pos / 48000 * 1e6), data });
+
+                    enc.encode(ad); ad.close(); setP(40 + 55 * pos / total); while (enc.encodeQueueSize > 8) await tick(); if (((pos / STEP) & 15) === 15) await tick();
+
+                }
+
+                if (!encErr) await enc.flush(); try { enc.close(); } catch { }
+
+                if (encErr || !packets.length) throw new Error('The browser could not encode the OGG file. Choose MP3 or WAV instead.');
+
+                return oggOpusMux(packets, ch, total, 312);
+
+            }
+
+            $('run').addEventListener('click', async () => {
+
+                if (!file || busy) return; const fmt = target(); busy = true; show($('err'), ''); clearResult(); lock(true); progress(2, 'Preparing…');
+
+                try {
+
+                    if (fmt === 'mp3' && !(await loadLame())) throw new Error('The MP3 encoder could not be loaded. Check your internet connection and try again, or choose WAV.');
+
+                    progress(10, 'Reading audio…'); await tick();
+
+                    const sr = fmt === 'ogg' ? 48000 : 44100, chs = await decode(sr);
+
+                    if (chs[0].length / sr > 1800) throw new Error('This audio is longer than 30 minutes, which is too long to convert in the browser. Please split it into shorter parts.');
+
+                    progress(40, 'Converting…'); await tick();
+
+                    const blob = fmt === 'wav' ? encodeWav(chs, sr) : fmt === 'mp3' ? await encodeMp3(chs, sr, progress) : await encodeOgg(chs, progress);
+
+                    progress(100, 'Done'); result = { blob, fmt, url: URL.createObjectURL(blob) };
+
+                    $('resAudio').src = result.url; $('rTitle').textContent = `Your ${fmt.toUpperCase()} file is ready`;
+
+                    $('rMeta').textContent = `${fmtBytes(blob.size)} · ${chs.length === 1 ? 'mono' : 'stereo'} · ${sr / 1000} kHz` + (fmt === 'wav' ? ' · uncompressed' : fmt === 'mp3' ? ' · 192 kbps' : ' · Opus 128 kbps');
+
+                    $('result').hidden = false;
+
+                } catch (e) { $('progressBox').hidden = true; show($('err'), e.message || 'Something went wrong. Please try another file or format.'); }
+
+                finally { busy = false; lock(false); }
+
+            });
+
+            function lock(v) { ['run', 'remove', 'pick'].forEach((id) => $(id).disabled = v); document.querySelectorAll('input[name=f]').forEach((r) => { r.disabled = v || (r.value === 'ogg' && !opusOK) || (r.value === 'mp3' && lamePromise && lameFailed); }); }
+
+            let lameFailed = false; loadLame().then((ok) => { lameFailed = !ok; });
+
+
+
+            // ---- download (single file; ZIP fallback where the host only allows ZIP) ----
+
+            const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+
+            const crc32 = (u) => { let c = ~0; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+
+            async function zipOne(name, blob) {
+
+                const nm = new TextEncoder().encode(name), data = new Uint8Array(await blob.arrayBuffer()), crc = crc32(data), d = new Date();
+
+                const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+
+                const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true);
+
+                lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true);
+
+                const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(12, time, true); ch.setUint16(14, date, true);
+
+                ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true);
+
+                const off = 30 + nm.length + data.length, end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true); end.setUint32(12, 46 + nm.length, true); end.setUint32(16, off, true);
+
+                return new Blob([lh.buffer, nm, data, ch.buffer, nm, end.buffer], { type: 'application/zip' });
+
+            }
+
+            $('dl').addEventListener('click', async () => {
+
+                if (!result) return; show($('err'), ''); const base = file.name.replace(/\.[^.]+$/, '') || 'audio', name = `${base}.${result.fmt}`;
+
+                let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch { }
+
+                if (dl) {
+
+                    try { await dl.save({ filename: name, data: result.blob }); return; }
+
+                    catch (e) {
+
+                        if (e && e.code === 'declined') return;
+
+                        if (e && e.code === 'rejected_extension') {
+
+                            try { await dl.save({ filename: `${base}.zip`, data: await zipOne(name, result.blob) }); show($('info'), 'This preview can only save ZIP files, so your audio was saved inside a ZIP archive. On a regular website it downloads directly.'); return; }
+
+                            catch (e2) { if (e2 && e2.code === 'declined') return; }
+
+                        }
+
+                        return show($('err'), 'The file could not be saved. Please try again.');
+
+                    }
+
+                }
+
+                const a = document.createElement('a'); a.href = result.url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+            });
+        })();
+    </script>
 </div>
